@@ -785,6 +785,10 @@ async function loadPhotos() {
   showPhoto();
 }
 const PHOTO_DIR = "/almanac-board-photos/";
+// Photo file names change with every publish, so a photo that won't load usually means the list is out of date:
+// fetch the new list (at most every few minutes, so a missing file can't loop)
+const staleAt = {};
+function staleList(k, reload) { const n = Date.now(); if (n - (staleAt[k] || 0) < 5 * 60000) return; staleAt[k] = n; setTimeout(reload, 1000); }
 // Landscape photos fill the panel. A vertical is shown whole; when the next photo in the set
 // is vertical too, the two sit side by side.
 async function loadImg(p) {
@@ -802,7 +806,7 @@ async function showPhoto() {
     $("po").dataset.mode = mode;
     const list = SETS[mode];
     let first, second = null;
-    try { first = await loadImg(list[idx[mode] % list.length]); } catch (e) { return; }
+    try { first = await loadImg(list[idx[mode] % list.length]); } catch (e) { staleList("photos", loadPhotos); return; }
     if (first.tall && list.length > 1) {
       try {
         const n = await loadImg(list[(idx[mode] + 1) % list.length]);
@@ -898,7 +902,7 @@ async function pastShow() {
   const p = PAST[pastNext++ % PAST.length], layers = $("past").querySelectorAll(".layer");
   const cur = $("past").querySelector(".layer.on"), next = cur === layers[0] ? layers[1] : layers[0];
   let url;
-  try { url = URL.createObjectURL(new Blob([await unlock(PHOTO_DIR + p.file, true)], { type: "image/jpeg" })); } catch (e) { return; }
+  try { url = URL.createObjectURL(new Blob([await unlock(PHOTO_DIR + p.file, true)], { type: "image/jpeg" })); } catch (e) { staleList("past", loadPast); return; }
   const fg = next.querySelector(".fg");
   fg.onload = () => {
     next.classList.add("on"); if (cur) cur.classList.remove("on");
