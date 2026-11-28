@@ -331,10 +331,18 @@
       <div class="mkstrip">${R(esc(TT("monkeys.typewriter", "Typewriter")), "mkn")}${R(esc(TT("monkeys.subject", "Subject")), "mks")}${R(esc(TT("monkeys.keystrokes", "Keystrokes")), "mkk")}${R(esc(TT("monkeys.cps", "Chars / sec")), "mkc")}${R(esc(TT("monkeys.time", "Trial time")), "mkt")}</div>
       <div class="mkscreen"><div class="mklab" id="mklab"></div><div class="mkfeed" id="mkfeed"></div></div></div>`;
   }
-  function monkeyPaint() {   // one inline run in one block, so the near-miss is just more of the stream (no own line, no rewrap, no highlight)
+  function monkeyCols(el) {   // characters per row, measured once per card (monospace)
+    if (MK.cols && MK.colsW === el.clientWidth) return MK.cols;
+    const m = document.createElement("span"); m.textContent = "0".repeat(50); m.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
+    el.appendChild(m); const cw = m.getBoundingClientRect().width / 50; el.removeChild(m);
+    MK.colsW = el.clientWidth; MK.cols = Math.max(10, Math.floor((el.clientWidth - 2) / (cw || 8))); return MK.cols;
+  }
+  function monkeyPaint() {   // fixed rows like a teleprinter: characters only ever land at the end, nothing above rewraps; a full row scrolls the page up one line
     const el = $("mkfeed"); if (!el) return;
     let b = el.firstChild; if (!b || b.className !== "mkin") { el.textContent = ""; b = document.createElement("div"); b.className = "mkin"; el.appendChild(b); }
-    b.textContent = MK.text;
+    const c = monkeyCols(el), t = MK.text, rows = [];
+    for (let i = 0; i < t.length; i += c) rows.push(t.slice(i, i + c));
+    b.textContent = rows.join("\n");
   }
   function monkeyStrip() {
     if (!$("mkn")) return;
@@ -348,7 +356,7 @@
     if (MK.connecting > 0) {
       if (--MK.connecting === 0) { [MK.name, MK.num] = MK.pending; MK.chanAt = Date.now(); MK.hitAt = 0;
         // the monkey has been at it a while: arrive on a full page of its earlier typing, never a blank screen
-        let back = ""; while (back.length < 1500) back += KEYS[rnd(KEYS.length)];
+        let back = ""; while (back.length < 1500) back += KEYS[rnd(KEYS.length)]; MK.cols = 0;
         MK.text = back; MK.keys = 20000 + rnd(400000);
         const lab = $("mklab"); lab.classList.remove("conn"); lab.textContent = PL("monkeys.input", "Live input · Typewriter {n} · {name}", { n: fmtN(MK.num), name: MK.name }); }
       return;
@@ -357,15 +365,22 @@
     if (!MK.line && now >= MK.nextHit) {   // the moment: this monkey types a real line, one letter off
       MK.nextHit = now + 10 * 60000; MK.line = oneWrong(nextLine()); MK.lineStart = MK.text.length; MK.typed = 0; MK.hitAt = 0;
     }
-    let add = "";
-    if (MK.line && MK.typed < MK.line.length) { const n = Math.random() < .3 ? 2 : 1; add = MK.line.slice(MK.typed, MK.typed + n); MK.typed += add.length; if (MK.typed === MK.line.length) MK.hitAt = now; }
-    else { add = KEYS[rnd(KEYS.length)]; if (Math.random() < .3) add += KEYS[rnd(KEYS.length)]; }
-    if (add) { MK.keys += add.length; MK.text += add; const cut = Math.max(0, MK.text.length - 1600); if (cut) { MK.text = MK.text.slice(cut); MK.lineStart -= cut; } }
+    // one key per tick, like a real typist
+    let add;
+    if (MK.line && MK.typed < MK.line.length) { add = MK.line[MK.typed++]; if (MK.typed === MK.line.length) MK.hitAt = now; }
+    else add = KEYS[rnd(KEYS.length)];
+    MK.keys++; MK.text += add;
+    const c = MK.cols || 60; if (MK.text.length > 1600 + c) { const cut = Math.floor((MK.text.length - 1600) / c) * c; MK.text = MK.text.slice(cut); MK.lineStart -= cut; }   // trim whole rows only
     if (MK.line && MK.lineStart + MK.line.length <= 0) MK.line = null;
     if (now - MK.chanAt > 60000 && (!MK.line || (MK.hitAt && now - MK.hitAt > 45000))) return switchChannel();
     monkeyPaint();
   }
-  setInterval(monkeyTick, 140); setInterval(monkeyStrip, 1000);
+  function monkeyLoop() {   // steady ~7 keys a second with a little jitter, and now and then a pause (the monkey stops to think, or scratch)
+    try { monkeyTick(); } catch (e) {}
+    const r = Math.random(), d = r < .025 ? 600 + rnd(1400) : r < .08 ? 250 + rnd(250) : 110 + rnd(60);
+    setTimeout(monkeyLoop, d);
+  }
+  setTimeout(monkeyLoop, 140); setInterval(monkeyStrip, 1000);
 
   /* ---------- Thanksgiving only: the Mamdani facial hair monitor (a joke; beard grows ~0.4 mm a day) ---------- */
   const BEARD_LOG = [["07:02", "Beard confirmed present."], ["08:15", "Overnight growth within normal limits."], ["09:30", "Parade coverage: beard visible, no change."],
