@@ -86,7 +86,12 @@ footer { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.
 .breach { position: fixed; inset: 0; background: rgba(40, 0, 0, .92); display: none; z-index: 7; align-items: center; justify-content: center; flex-direction: column; color: #ff6b61; text-align: center; padding: 0 1rem; }
 .breach h3 { font-size: 4rem; margin: 0; font-weight: normal; letter-spacing: .08em; line-height: 1.05; }
 .breach p { font-size: 1.75rem; margin: .5rem; }
-@media (prefers-reduced-motion: reduce) { .blink, .feed.on { animation: none; } }
+.tally { position: relative; display: grid; grid-template-columns: repeat(10, 1fr); gap: .3rem; margin: .15rem 0; }
+.tally b { font-weight: normal; text-align: center; font-size: 1.5rem; line-height: 1.5rem; border: 1px solid #0f4a25; border-radius: .2rem; color: #1d6b38; }
+.tally b.on { color: #ffb000; border-color: #ffb000; animation: bl 1s steps(1) infinite; }
+.tally .lot { position: absolute; right: .2rem; top: -1.75rem; background: #ffb000; color: #03100a; padding: 0 .45rem; font-size: 1.15rem; opacity: 0; transform: translateY(.3rem); transition: opacity .4s, transform .4s; pointer-events: none; }
+.tally .lot.on { opacity: 1; transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) { .blink, .feed.on, .tally b.on { animation: none; } }
 </style>
 </head>
 <body>
@@ -161,6 +166,10 @@ footer { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.
   const forceDinner = overdue || Q.get("dinner") === "1" || !!TG;
   const dinner = forceDinner || (D.feedH ? inHrs(D.feedH) : hm.hour >= 16 && hm.hour < 18);
   const N = D.now || {}, wx = { tempF: null, hum: null, wind: null, dublinC: null };
+  // {pundit}: a name from the Pundits list, fresh each time a line renders, dealt so none repeats until all have shown
+  const PUND = (D.pundits || []).filter(Boolean); let pundBag = [], pundLast = "";
+  const pundit = () => { if (!PUND.length) return "EZRA KLEIN"; if (!pundBag.length) { pundBag = PUND.slice().sort(() => Math.random() - .5); if (pundBag.length > 1 && pundBag[pundBag.length - 1] === pundLast) pundBag.unshift(pundBag.pop()); } return pundLast = pundBag.pop(); };
+  const PF = t => String(t).replace(/\{pundit\}/g, () => pundit());
 
   /* header, consoles, lamps */
   const AC = D.access;
@@ -185,7 +194,8 @@ footer { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.
     <div class="p w2"><h2>${H([P.spirits[0], ""])}</h2><div class="binary"><div class="lampbox t" id="spT"><i></i>${esc(P.spiritsOpts[0])}</div><div class="lampbox f" id="spF"><i></i>${esc(P.spiritsOpts[1])}</div></div></div>
     <div class="p w2"><h2>${H(P.ohyes)}</h2><div class="ohyes"><span id="ohyes">${esc(P.ohyesWords[1])}</span></div></div>
     <div class="p w2"><h2>${H(P.mail)}</h2><div class="inbox" id="inbox"></div></div>
-    <div class="p w6"><h2>${H(P.restaurant)}</h2><div class="row" style="grid-template-columns:1fr 11rem;margin:.1rem 0"><div class="bar" style="height:1.5rem"><b id="restB"></b></div><span class="st" id="restS" style="font-size:1.6rem"></span></div></div>`;
+    <div class="p ${D.berka ? "w3" : "w6"}"><h2>${H(P.restaurant)}</h2><div class="row" style="grid-template-columns:1fr 9rem;margin:.1rem 0"><div class="bar" style="height:1.5rem"><b id="restB"></b></div><span class="st" id="restS" style="font-size:1.6rem"></span></div></div>
+    ${D.berka ? `<div class="p w3"><h2>${H(D.berka)}</h2><div class="tally" id="tally">${Array.from({ length: 10 }, (_, i) => `<b>${i + 1}</b>`).join("")}<span class="lot" id="tallyLot">${esc(D.berka[2] || "")}</span></div></div>` : ""}`;
 
   /* primary systems: private rows plus live ones (live rows without data are left out) */
   $("sysT").innerHTML = H(D.systems);
@@ -202,7 +212,7 @@ footer { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.
     const box = $("rows"), sys = box.parentElement, col = sys.parentElement; let f = 1;
     while (f > .62 && sys.offsetHeight > col.clientHeight - 140) { f -= .04; box.style.fontSize = f + "rem"; }
   }, 50);
-  $("rows").innerHTML = rows.map((r, i) => `<div class="row${r.s ? "" : " one"}"><span>${esc(r.l)}${r.live ? '<span class="live">◆LIVE</span>' : ""}</span><div class="bar"><b id="rb${i}"></b></div><span class="st" id="rs${i}">${esc(r.s)}</span></div>`).join("");
+  $("rows").innerHTML = rows.map((r, i) => `<div class="row${r.s ? "" : " one"}"><span>${esc(PF(r.l))}${r.live ? '<span class="live">◆LIVE</span>' : ""}</span><div class="bar"><b id="rb${i}"></b></div><span class="st" id="rs${i}">${esc(r.s)}</span></div>`).join("");
   // a cycling gauge steps through its statuses every few minutes: low and steady first, climbing in between, high and red at the last
   function cycleTick(r, i) {
     const n = r.cycle.length; if (n < 2) return;
@@ -216,24 +226,35 @@ footer { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.
 
   /* espresso core strip chart (canvas, redrawn once a second) */
   $("chartT").innerHTML = H(D.chart);
-  const cx = $("chart").getContext("2d"); let pts = Array(120).fill(90);
+  // discontent with King Berka, %: roughly 60-99 and creeping upward through a showing, with the odd jump; revolt line at 96
+  const cx = $("chart").getContext("2d"), t0 = 62 + Math.random() * 18;
+  let pts = Array.from({ length: 120 }, (_, i) => Math.max(60, t0 - (119 - i) * .05 + (Math.random() - .5) * 2));
   function drawChart() {
-    pts.shift(); let n = pts[pts.length - 1] + rnd(-3, 3); if (Math.random() < .05) n = 93 + Math.random() * 4; pts.push(Math.max(60, Math.min(100, n)));
+    pts.shift(); let n = pts[pts.length - 1] + (Math.random() - .44) * 1.6; if (Math.random() < .03) n += 2 + Math.random() * 4; pts.push(Math.max(60, Math.min(99, n)));
     cx.fillStyle = "#03100a"; cx.fillRect(0, 0, 600, 150); cx.strokeStyle = "#0f4a25"; cx.lineWidth = 1;
     for (let y = 0; y < 150; y += 30) { cx.beginPath(); cx.moveTo(0, y); cx.lineTo(600, y); cx.stroke(); } for (let x = 0; x < 600; x += 50) { cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, 150); cx.stroke(); }
     const yy = p => 150 - (p - 60) * 3.75; cx.strokeStyle = "#ff3b30"; cx.setLineDash([6, 6]); cx.beginPath(); cx.moveTo(0, yy(96)); cx.lineTo(600, yy(96)); cx.stroke(); cx.setLineDash([]);
     cx.strokeStyle = "#39ff7a"; cx.lineWidth = 2; cx.beginPath(); pts.forEach((p, i) => i ? cx.lineTo(i * 5, yy(p)) : cx.moveTo(0, yy(p))); cx.stroke();
-    cx.fillStyle = "#39ff7a"; cx.font = "20px VT323"; cx.fillText(D.chart[2].replace("{t}", pts[pts.length - 1].toFixed(1)), 8, 20);
+    cx.fillStyle = "#39ff7a"; cx.font = "20px VT323"; cx.fillText(D.chart[2].replace("{t}", Math.round(pts[pts.length - 1])), 8, 20);
   }
 
   /* dials */
-  const dv = { nap: 64, tabs: 47 };
+  const dv = { nap: 64, tabs: 47, aag: 20 + Math.random() * 40, arg: 20 + Math.random() * 40, aagBig: 0, argBig: 0, fendJ: 0 };
+  // chud: two readings drifting on their own; now and then one spikes to BIG CHUD for a few ticks
+  const chud = k => { if (dv[k + "Big"] > 0) { dv[k + "Big"]--; dv[k] = 94 + Math.random() * 5; } else if (Math.random() < .025) { dv[k + "Big"] = 3 + Math.floor(Math.random() * 5); dv[k] = 96; }
+    else dv[k] = Math.max(5, Math.min(78, (dv[k] > 80 ? 55 : dv[k]) + rnd(-6, 6))); };
+  const chudV = k => [dv[k], dv[k + "Big"] > 0 || dv[k] > 90 ? "BIG CHUD" : Math.round(dv[k]) + "%"];
+  // fend-for-yourself dinner odds: low by day, climbing through the afternoon, peaking 5-7pm, easing off after
+  const fendBase = () => { const m = nowMin(), h = m / 60; return h < 12 ? 8 : h < 15 ? 8 + (h - 12) * 6 : h < 17 ? 26 + (h - 15) * 25 : h < 19 ? 76 + 6 * Math.sin((h - 17) * Math.PI / 2) : h < 21 ? 76 - (h - 19) * 22 : 30; };
   const DV = { nap: () => [dv.nap, Math.round(dv.nap) + "%"], tabs: () => [dv.tabs, Math.round(dv.tabs) + ""],
+    aagchud: () => chudV("aag"), argchud: () => chudV("arg"),
+    fend: () => { const v = Math.max(1, Math.min(97, fendBase() + dv.fendJ)); return [v, Math.round(v) + "%"]; },
     temp: () => wx.tempF == null ? [0, "--"] : [wx.tempF, Math.round(wx.tempF) + "°F"], hum: () => wx.hum == null ? [0, "--"] : [wx.hum, Math.round(wx.hum) + "%"],
     wind: () => wx.wind == null ? [0, "--"] : [wx.wind * 4, Math.round(wx.wind) + " MPH"], dublin: () => wx.dublinC == null ? [0, "--"] : [wx.dublinC * 4, Math.round(wx.dublinC) + "°C"] };
   $("dials").innerHTML = D.dials.map((d, i) => `<div><svg viewBox="0 0 100 58" width="100%"><path d="M10,54 A40,40 0 0 1 90,54" fill="none" stroke="#1d8c45" stroke-width="3"/><path d="M74,22 A40,40 0 0 1 90,54" fill="none" stroke="#ff3b30" stroke-width="3"/><line class="nd" id="nd${i}" x1="50" y1="54" x2="12" y2="54" stroke="#39ff7a" stroke-width="2.5"/><circle cx="50" cy="54" r="3" fill="#39ff7a"/></svg><div>${esc(d[0])}</div><div class="dv" id="dv${i}"></div></div>`).join("");
   function drawDials() {
     dv.nap = Math.max(5, Math.min(99, dv.nap + rnd(-5, 5))); dv.tabs = Math.max(10, Math.min(99, dv.tabs + rnd(-2, 4)));
+    chud("aag"); chud("arg"); dv.fendJ = Math.max(-8, Math.min(8, dv.fendJ + rnd(-2, 2)));
     D.dials.forEach((d, i) => { const [v, t] = (DV[d[1]] || (() => [0, "--"]))(); $("nd" + i).style.transform = `rotate(${(Math.min(100, Math.max(0, v)) * 1.8).toFixed(1)}deg)`; $("dv" + i).textContent = t; });
   }
 
@@ -278,7 +299,7 @@ footer { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.
     if (s.city === "Leeds" || s.next === "Leeds") return ["rd", "SLEIGH IN LEEDS SECTOR AIRSPACE · ALL SUBJECTS STAND BY"];
     return ["a", `SLEIGH TELEMETRY: OVER ${s.city}, ${s.region} · NEXT ${s.next} · HOMES ${(s.homes / 1e9).toFixed(2)}B`]; };
   const draw = () => { const sm = santaMsg(); if (sm) return sm; return dealLog() || ["", "SYSTEMS NOMINAL"]; };
-  function fill(t) { return t.replace("{dublinC}", wx.dublinC == null ? "--" : Math.round(wx.dublinC)).replace("{tempF}", wx.tempF == null ? "--" : Math.round(wx.tempF)).replace("{hum}", wx.hum == null ? "--" : Math.round(wx.hum)).replace("{wind}", wx.wind == null ? "--" : Math.round(wx.wind)).replace("{mailM}", Math.floor(mail / 1e6) + 1); }
+  function fill(t) { return t.replace("{dublinC}", wx.dublinC == null ? "--" : Math.round(wx.dublinC)).replace("{tempF}", wx.tempF == null ? "--" : Math.round(wx.tempF)).replace("{hum}", wx.hum == null ? "--" : Math.round(wx.hum)).replace("{wind}", wx.wind == null ? "--" : Math.round(wx.wind)).replace("{mailM}", Math.floor(mail / 1e6) + 1).replace(/\{pundit\}/g, () => pundit()); }
   const lines = [];
   let pairNext = null;   // second half of an "A >> B" line: always the very next random line
   function addLog(m) {
@@ -302,6 +323,7 @@ footer { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.
   function critical(force) {
     if (bearOn && !force) return;
     let c = force || critFirst || dealCrit(); critFirst = null; if (!c) return; const a = $("alert");
+    if (/\{pundit\}/.test(c[0] + c[1])) { const who = pundit(); c = [c[0].replace(/\{pundit\}/g, who), c[1].replace(/\{pundit\}/g, who), ...c.slice(2)]; }
     a.innerHTML = `⚠ ${esc(c[0])} ⚠<small>${esc(c[1])}</small>`; a.style.display = "block"; a.classList.add("blink");
     $("ticker").textContent = "!! " + c[0] + " !!"; $("ticker").style.color = "#ff3b30"; addLog(["rd", c[0] + " · " + c[1]]);
     if (c[2] === "hostile") { $("hostS").textContent = C.hostility[2]; $("hostS").className = "st rd"; $("hostB").className = "rd"; $("hostB").style.transform = "scaleX(.97)"; $("nimS").textContent = C.nimona[2]; }
@@ -349,6 +371,11 @@ footer { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.
     const t = Math.random() < .5; $("spT").className = "lampbox t" + (t ? " on" : ""); $("spF").className = "lampbox f" + (t ? "" : " on");
     const y = Math.random() < .35; $("nimY").className = "bin" + (y ? " on" : ""); $("nimN").className = "bin" + (y ? "" : " on");
   }
+  // Berka woods count: some mix of 3, 4 and 9 always lit and blinking; whenever 9 is lit, the pop-up shows
+  const TAL = $("tally") ? [...$("tally").querySelectorAll("b")] : [];
+  function tally() { if (!TAL.length) return; const combos = [[3], [4], [9], [3, 4], [3, 9], [4, 9], [3, 4, 9]], on = pick(combos);
+    TAL.forEach((e, i) => { e.className = on.includes(i + 1) ? "on" : ""; }); $("tallyLot").className = "lot" + (on.includes(9) ? " on" : "");
+    setTimeout(tally, rnd(6, 14) * 1000); }
   function bark() { const v = Math.random(); $("barkB").style.transform = `scaleX(${(.15 + v * .8).toFixed(2)})`; $("barkB").className = v > .75 ? "am" : ""; $("barkS").textContent = v > .75 ? C.bark[2] : C.bark[1]; $("barkS").className = "st" + (v > .75 ? " am" : ""); }
   setInterval(() => { for (let k = 0; k < 4; k++) pick(BTN).className = "btn " + pick(CLS); for (let k = 0; k < 3; k++) pick(AUX).className = pick(CLS); }, 300);
   setInterval(() => { const e = pick(ANN); if (!e) return; const r = Math.random(); e.className = r < .55 ? "" : r < .92 ? "on" : "rd"; if (bearAnn) bearAnn.className = bearOn ? "rd" : bearAnn === e ? "" : bearAnn.className; }, 700);
@@ -360,7 +387,7 @@ footer { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.
   else setInterval(() => { const s = tablePick(); $("ttMode").textContent = s; $("ttMode").style.color = s === "STANDBY" || s === "CONCLUDED" ? "#1d8c45" : "#ffb000"; }, 7000);
   (function logLoop() { setTimeout(() => { addLog(); logLoop(); }, (pairNext ? rnd(3, 5) : rnd(9, 12)) * 1000); })();   // about one line every 10s: a 10-minute showing deals roughly one pass of the deck
   for (let i = 0; i < 24; i++) addLog();
-  tick(); drawChart(); drawRows(); restTick(); ohTick(); bark(); loadWx();
+  tick(); drawChart(); drawRows(); restTick(); ohTick(); bark(); tally(); loadWx();
 })();
 </script>
 </body>
