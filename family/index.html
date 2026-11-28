@@ -830,18 +830,26 @@ async function showPhoto() {
     lastCollegeMode = mode;
   } finally { showing = false; }
 }
-/* "Beneath the elms" pop-ups (Family board.md, ### Pop-ups): one now and then while the album is up, holding about 7s,
-   dealt like a shuffled deck so none repeats until all have shown (the deck carries over between loads) */
+/* "Beneath the elms" pop-ups (Family board.md, ### Pop-ups, split into #### groups): one now and then while the album is up,
+   holding about 7s. The groups take turns (BM, MH, BM...); within each, a shuffled deck so none repeats until all have shown.
+   The turn and the decks carry over between showings and page loads. */
 let elmPopT = 0;
 function elmPopSoon(a, b) { clearTimeout(elmPopT); elmPopT = setTimeout(elmPop, (a + Math.random() * (b - a)) * 1000); }
+function elmGroups() {
+  const v = T("elms.popups", []) || [], ok = x => typeof x === "string" && x;
+  if (v.length && v.every(ok)) return [["", v]];   // older copy data: one flat list
+  return v.filter(g => Array.isArray(g) && Array.isArray(g[1])).map(g => [String(g[0] || ""), g[1].filter(ok)]).filter(g => g[1].length);
+}
 function elmPop() {
-  const L = (T("elms.popups", []) || []).filter(x => typeof x === "string" && x), e = $("elmpop");
-  if (e && L.length && $("po").dataset.mode === "quad") {
-    let seen = []; try { seen = JSON.parse(localStorage.getItem("elmpop") || "[]").filter(x => L.includes(x)); } catch (er) {}
+  const G = elmGroups(), e = $("elmpop");
+  if (e && G.length && $("po").dataset.mode === "quad") {
+    let st = {}; try { st = JSON.parse(localStorage.getItem("elmpop2") || "{}") || {}; } catch (er) {}
+    const names = G.map(g => g[0]), li = names.indexOf(st.last), gi = (li + 1) % G.length, [name, L] = G[gi];
+    const seenAll = st.seen || {}; let seen = (seenAll[name] || []).filter(x => L.includes(x));
     let left = L.filter(x => !seen.includes(x));
     if (!left.length) { const last = seen[seen.length - 1]; seen = []; left = L.length > 1 ? L.filter(x => x !== last) : L; }
-    const t = left[Math.floor(Math.random() * left.length)]; seen.push(t);
-    try { localStorage.setItem("elmpop", JSON.stringify(seen)); } catch (er) {}
+    const t = left[Math.floor(Math.random() * left.length)]; seen.push(t); seenAll[name] = seen;
+    try { localStorage.setItem("elmpop2", JSON.stringify({ last: name, seen: seenAll })); } catch (er) {}
     e.textContent = t; e.classList.add("on"); setTimeout(() => e.classList.remove("on"), 7000);
   }
   elmPopSoon(30, 60);
