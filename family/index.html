@@ -161,6 +161,13 @@ svg.wx { width: 1em; height: 1em; display: inline-block; vertical-align: -.12em;
 .quadtext .ccred { margin-top: .35rem; font-family: "IM Fell English", Georgia, serif; font-style: italic; font-size: .7rem; color: #5a4128; text-align: right; }
 .quadtext .pennant small { font-size: .72em; margin-left: .35em; }
 .quadtext .pennant::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: .45rem; background: #c9a24a; }
+/* Beneath the elms pop-ups: a small engraved cartouche, bottom right of the photo (the dates sit bottom left) */
+.photo .elmpop { position: absolute; right: .9rem; bottom: .9rem; z-index: 3; max-width: 56%; padding: .45rem .95rem; background: #efe2c2; color: #3a2814; border: 1px solid #a8875a;
+  box-shadow: 0 0 0 3px #efe2c2, 0 0 0 4px #a8875a, 0 3px 12px rgba(30, 18, 6, .5); font-family: "IM Fell English", Georgia, serif; font-style: italic; font-size: 1.15rem; line-height: 1.25;
+  text-align: center; opacity: 0; transform: translateY(.5rem); transition: opacity 1.2s ease, transform 1.2s ease; pointer-events: none; }
+.photo .elmpop.on { opacity: 1; transform: translateY(0); }
+.po[data-mode="dublin"] .photo .elmpop { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .photo .elmpop { transition: none; transform: none; } }
 .quadtext #quadcap { font-family: "IM Fell English", Georgia, serif; font-style: italic; text-transform: none; letter-spacing: 0; font-size: .95rem; color: #7a6040; text-align: right; }
 
 .msg { padding: 2rem; color: var(--muted); text-align: center; font-size: 1rem; }
@@ -315,7 +322,7 @@ html.snowtest .drift { transition: none; }
 .po.dubrain[data-mode="dublin"] .photo .drop { animation: drip var(--d, 7s) linear infinite; animation-delay: var(--w, 0s); }
 @keyframes drip { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: .8; } 85% { opacity: .6; } 100% { transform: translateY(26rem); opacity: 0; } }
 
-/* confetti for gotcha days, birthdays and New Year's */
+/* confetti for adoption days, birthdays and New Year's */
 .confetti { position: fixed; top: -2rem; z-index: 55; width: .55rem; height: .9rem; pointer-events: none; border-radius: 2px; animation: fall var(--d) linear forwards; }
 @keyframes fall { to { transform: translate(var(--x), 110vh) rotate(var(--r)); } }
 
@@ -517,7 +524,7 @@ html[data-look="rouge"] .grid { --gl: #9f5b5b; }
   </div>
 
   <section class="panel po" id="po" data-mode="dublin">
-    <div class="photo" id="photo"><div class="cap" id="cap"></div></div>
+    <div class="photo" id="photo"><div class="cap" id="cap"></div><div class="elmpop" id="elmpop"></div></div>
     <div class="side">
       <div class="mode dublin dub">
         <div>
@@ -819,9 +826,25 @@ async function showPhoto() {
     layer._shots = shots;
     const dates = [...new Set(shots.map(x => x.p.date).filter(Boolean))].join(" · ");
     $("cap").textContent = dates;
-    if (mode === "quad") { $("quadcap").textContent = dates; if (mode !== lastCollegeMode) { setPennant(); showCollege(); } }
+    if (mode === "quad") { $("quadcap").textContent = dates; if (mode !== lastCollegeMode) { setPennant(); showCollege(); elmPopSoon(8, 15); } }
     lastCollegeMode = mode;
   } finally { showing = false; }
+}
+/* "Beneath the elms" pop-ups (Family board.md, ### Pop-ups): one now and then while the album is up, holding about 7s,
+   dealt like a shuffled deck so none repeats until all have shown (the deck carries over between loads) */
+let elmPopT = 0;
+function elmPopSoon(a, b) { clearTimeout(elmPopT); elmPopT = setTimeout(elmPop, (a + Math.random() * (b - a)) * 1000); }
+function elmPop() {
+  const L = (T("elms.popups", []) || []).filter(x => typeof x === "string" && x), e = $("elmpop");
+  if (e && L.length && $("po").dataset.mode === "quad") {
+    let seen = []; try { seen = JSON.parse(localStorage.getItem("elmpop") || "[]").filter(x => L.includes(x)); } catch (er) {}
+    let left = L.filter(x => !seen.includes(x));
+    if (!left.length) { const last = seen[seen.length - 1]; seen = []; left = L.length > 1 ? L.filter(x => x !== last) : L; }
+    const t = left[Math.floor(Math.random() * left.length)]; seen.push(t);
+    try { localStorage.setItem("elmpop", JSON.stringify(seen)); } catch (er) {}
+    e.textContent = t; e.classList.add("on"); setTimeout(() => e.classList.remove("on"), 7000);
+  }
+  elmPopSoon(30, 60);
 }
 /* "Beneath the elms": an old public-domain photo of one of the two colleges behind the quote, the college alternating day by day */
 const COLLEGES = [
@@ -1198,7 +1221,7 @@ const Q = new URLSearchParams(location.search);
 // ?lite=1 turns off the moving extras (walk-ons, confetti, raindrops, snow, cuckoo) for a slow screen.
 const LITE = Q.get("lite") === "1"; window.WALK_LITE = LITE;
 const md = iso => iso.slice(5);
-// Pets' gotcha days (month-day, year they came home)
+// Pets' adoption days (month-day, year they came home)
 const GOTCHA = [["07-27", 2016, "Hercules"], ["10-05", 2020, "Nimona"], ["07-01", 2022, "Buster & Lucille"]];
 function seasonLine(today) {
   const y = +today.slice(0, 4), m = md(today);

@@ -483,7 +483,7 @@
     }
     const bloom = daysTo(nextMD("06-16")); if (bloom) L.push(OD("bloomsday", "{n} days until Bloomsday", { n: B(bloom) }));
     const pets = [["07-27", "Hercules"], ["10-05", "Nimona"], ["07-01", "Buster & Lucille"]].map(([md, n]) => [daysTo(nextMD(md)), n]).sort((a, b) => a[0] - b[0])[0];
-    if (pets[0]) L.push(OD("gotcha", "{n} days until {pet}’s next gotcha day", { n: B(pets[0]), pet: esc(pets[1]) }));
+    if (pets[0]) L.push(OD("gotcha", "{n} days until {pet}’s next adoption day", { n: B(pets[0]), pet: esc(pets[1]) }));
     const moon = nextMD("07-20"); L.push(OD("moonLanding", "{n} days until the {nth} anniversary of the first moon landing", { n: B(daysTo(moon)), nth: `${+moon.slice(0, 4) - 1969}th` }));
     let leap = y; while (!(leap % 4 === 0 && (leap % 100 !== 0 || leap % 400 === 0)) || `${leap}-02-29` < t) leap++;
     L.push(OD("leap", "{n} days until the next leap day, February 29, {year}", { n: B(daysTo(`${leap}-02-29`)), year: leap }));
