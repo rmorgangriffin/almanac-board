@@ -423,16 +423,25 @@
       if (d < day && r) return `<div class="ad o" style="background-image:url(${img(r[2])})"><span>${d}</span></div>`;
       if (d === day) return `<div class="ad t" style="background-image:url(${img(row[2])})"><i class="leaf"><span>${d}</span></i></div>`;
       return `<div class="ad"><span>${d}</span></div>`; }).join("");
-    setTimeout(() => adventPhoto(day), 50);
+    const first = /\(first\)/i.test(row[5] || ""), nph = String(row[5] || "").split(/\s+\/\s+/).length;
+    setTimeout(() => adventPhoto(day, nph, first), 50);
     return `<div class="adv"><div class="mkh"><span>${esc(TT("advent.title", "Advent calendar"))}</span><span>${esc(TT("advent.door", "Door"))} ${day}</span></div>
-      <div class="advb"><figure class="advpic"><div class="advimg" id="advimg" style="--phd:${Q.get("advphoto") || /\(first\)/i.test(row[5] || "") ? 1 : 75}s"><img src="${img(row[2])}" alt=""></div><figcaption>${esc(row[1] || "")}</figcaption></figure><div class="advdoors">${doors}</div></div>
-      <div class="stcred">${esc([row[3], row[4]].filter(Boolean).join(" · "))}</div></div>`;
+      <div class="advb"><figure class="advpic"><div class="advimg" id="advimg" style="--phd:${Q.get("advphoto") || first ? 1 : 75}s"><img src="${img(row[2])}" alt=""></div><figcaption>${esc(row[1] || "")}</figcaption></figure><div class="advdoors">${doors}</div></div>
+      <div class="stcred" id="advcred">${esc([row[3], row[4]].filter(Boolean).join(" · "))}</div></div>`;
   }
-  async function adventPhoto(day) {
+  // several photos on a door (" / " in the photo column): one at random each showing, never the same twice running
+  let advLast = -1;
+  async function adventPhoto(day, n, first) {
     if (typeof unlock !== "function" || typeof PHOTO_DIR === "undefined") return;
-    let url; try { url = URL.createObjectURL(new Blob([await unlock(`${PHOTO_DIR}advent-${String(day).padStart(2, "0")}.enc`, true)], { type: "image/jpeg" })); } catch (e) { return; }
+    let k = n > 1 ? Math.floor(Math.random() * n) : 0; if (n > 1 && k === advLast) k = (k + 1) % n; advLast = k;
+    const base = `${PHOTO_DIR}advent-${String(day).padStart(2, "0")}`;
+    let bytes; try { bytes = await unlock(`${base}${k ? "-" + (k + 1) : ""}.enc`, true); } catch (e) {
+      if (!k) return; try { bytes = await unlock(`${base}.enc`, true); } catch (e2) { return; } }
+    const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
     const box = $("advimg"); if (!box) { URL.revokeObjectURL(url); return; }
-    const im = new Image(); im.className = "ph"; im.alt = ""; im.onload = () => box.appendChild(im); im.src = url;
+    const im = new Image(); im.className = "ph"; im.alt = "";
+    im.onload = () => { box.appendChild(im); const c = first && $("advcred"); if (c) c.style.visibility = "hidden"; };   // the vintage credit reads oddly under a family photo
+    im.src = url;
   }
 
   /* ---------- the Almanac panel ---------- */

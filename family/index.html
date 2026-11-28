@@ -531,7 +531,7 @@ html[data-look="rouge"] .grid { --gl: #9f5b5b; }
         <div class="tide" id="tide" hidden></div>
       </div>
       <div class="mode quad quadtext">
-        <blockquote id="elmsq">Oh, those precious days amongst the ivy, beneath the stately elms upon the quad!</blockquote>
+        <blockquote id="elmsq">Oh, those precious days amidst the ivy, beneath the stately elms upon the quad!</blockquote>
         <div class="foot"><div class="pennant" id="pennant">RAH! <small>RAH!</small></div><div class="num" id="quadcap"></div></div>
         <img class="cimg" id="cimg" alt="">
         <div class="ccred" id="ccred"></div>
@@ -604,10 +604,18 @@ function poSanta() {
     : `${CH("santa.poAfter", "Santa has been to Dublin")}<small>${CH("santa.poAfterSub", "Nollaig Shona, Po")}</small>`;
   el.hidden = false;
 }
+// several "Pennant:" lines (an array in the copy data): one at random each time the album comes up, not the same twice running
+let pennLast = -1;
+function setPennant() {
+  const v = T("elms.pennant", "RAH! // RAH!"), L = (Array.isArray(v) ? v : [v]).filter(x => typeof x === "string" && x);
+  if (!L.length) L.push("RAH! // RAH!");
+  let k = Math.floor(Math.random() * L.length); if (L.length > 1 && k === pennLast) k = (k + 1) % L.length; pennLast = k;
+  $("pennant").innerHTML = esc(L[k]).replace(/\*([^*]+)\*/g, "<em>$1</em>").replace(/ \/\/ (.*)$/, " <small>$1</small>");
+}
 function applyCopy() {
   $("poh").textContent = T("po.heading", "Po in Dublin"); $("poga").textContent = T("po.irish", "Po i mBaile Átha Cliath");
-  $("elmsq").textContent = T("elms.quote", "Oh, those precious days amongst the ivy, beneath the stately elms upon the quad!");
-  $("pennant").innerHTML = CH("elms.pennant", "RAH! // RAH!"); $("yoresfx").textContent = T("yore.suffix", "of yore");
+  $("elmsq").textContent = T("elms.quote", "Oh, those precious days amidst the ivy, beneath the stately elms upon the quad!");
+  setPennant(); $("yoresfx").textContent = T("yore.suffix", "of yore");
   if (typeof setPastTitle === "function") setPastTitle();
   if (typeof tick === "function") tick();
   renderTG();
@@ -811,7 +819,7 @@ async function showPhoto() {
     layer._shots = shots;
     const dates = [...new Set(shots.map(x => x.p.date).filter(Boolean))].join(" · ");
     $("cap").textContent = dates;
-    if (mode === "quad") { $("quadcap").textContent = dates; if (mode !== lastCollegeMode) showCollege(); }
+    if (mode === "quad") { $("quadcap").textContent = dates; if (mode !== lastCollegeMode) { setPennant(); showCollege(); } }
     lastCollegeMode = mode;
   } finally { showing = false; }
 }
