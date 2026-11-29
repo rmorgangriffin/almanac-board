@@ -78,12 +78,12 @@
   function dayCard() {
     const t = isoToday(), y = +t.slice(0, 4), doy = Math.round((Date.parse(t) - Date.parse(`${y}-01-01`)) / DAY) + 1;
     const today = sunTimes(midnight(t)), yest = sunTimes(new Date(midnight(t).getTime() - DAY));
-    const W = 300, H = 120, L = 22, R = 6, T = 10, B = 22, lo = 8.5, hi = 15.5;
-    const X = n => L + (n - 1) / 364 * (W - L - R), Y = h => T + (hi - h) / (hi - lo) * (H - T - B);
+    const VW = 300, H = 120, L = 22, R = 6, TP = 10, B = 22, lo = 8.5, hi = 15.5;
+    const X = n => L + (n - 1) / 364 * (VW - L - R), Y = h => TP + (hi - h) / (hi - lo) * (H - TP - B);
     let d = ""; for (let n = 1; n <= 365; n += 2) d += (n === 1 ? "M" : "L") + X(n).toFixed(1) + "," + Y(dayLen(PO.lat, n)).toFixed(1);
     const fill = d + `L${X(365)},${H - B}L${X(1)},${H - B}Z`;
     const months = "JFMAMJJASOND".split("").map((m, i) => `<text x="${X(i * 30.4 + 15)}" y="${H - 8}">${m}</text>`).join("");
-    const hours = [9, 11, 13, 15].map(h => `<line class="rule" x1="${L}" x2="${W - R}" y1="${Y(h)}" y2="${Y(h)}"/><text x="${L - 4}" y="${Y(h) + 3}" text-anchor="end">${h}</text>`).join("");
+    const hours = [9, 11, 13, 15].map(h => `<line class="rule" x1="${L}" x2="${VW - R}" y1="${Y(h)}" y2="${Y(h)}"/><text x="${L - 4}" y="${Y(h) + 3}" text-anchor="end">${h}</text>`).join("");
     const tx = X(doy), ty = Y(today ? today.len : dayLen(PO.lat, doy));
     let delta = "";
     if (today && yest) {
@@ -91,11 +91,11 @@
       delta = s < 0 ? W("almw.dayLess", "{m}m {sec}s less than yesterday", { m: Math.floor(a / 60), sec: a % 60 }) : W("almw.dayMore", "{m}m {sec}s more than yesterday", { m: Math.floor(a / 60), sec: a % 60 });
     }
     return `<div class="alm-k">${esc(window.T ? T("alm.day", "Daylight") : "Daylight")}</div>
-      <svg class="alm-day" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <svg class="alm-day" viewBox="0 0 ${VW} ${H}" aria-hidden="true">
         <defs><pattern id="hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="3" class="ink"/></pattern></defs>
-        <rect class="ink" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="none"/>
+        <rect class="ink" x="${L}" y="${TP}" width="${VW - L - R}" height="${H - TP - B}" fill="none"/>
         ${hours}<path d="${fill}" fill="url(#hatch)" opacity=".55"/><path d="${d}" class="ink curve" fill="none"/>
-        <line class="hodie" x1="${tx}" x2="${tx}" y1="${T}" y2="${H - B}"/><circle class="hodie" cx="${tx}" cy="${ty}" r="3.2"/>
+        <line class="hodie" x1="${tx}" x2="${tx}" y1="${TP}" y2="${H - B}"/><circle class="hodie" cx="${tx}" cy="${ty}" r="3.2"/>
         <text class="lbl" x="${tx + (doy > 300 ? -5 : 5)}" y="${ty - 6}" text-anchor="${doy > 300 ? "end" : "start"}">${W("almw.dayToday", "today")}</text>
         <g class="axis">${months}</g>
       </svg>
@@ -169,8 +169,8 @@
     const md = ts => { const d = new Date(ts); return `${d.getMonth() + 1}-${d.getDate()}`; };
     const band = []; for (let ts = start; ts <= last[0] + 1; ts += DAY) { const n = R.norm && R.norm[md(ts)]; if (n) band.push([ts, ...n]); }
     const vals = [...q.map(x => x[1]), ...band.flatMap(b => [b[1], b[3]])];
-    const W = 300, H = 92, P = 6, top = 6, bot = H - 16, lo = Math.min(...vals) * .9, hi = Math.max(...vals) * 1.05;
-    const X = ts => P + (ts - start) / (last[0] - start) * (W - 2 * P), Y = v => bot - (v - lo) / ((hi - lo) || 1) * (bot - top);
+    const VW = 300, H = 92, P = 6, top = 6, bot = H - 16, lo = Math.min(...vals) * .9, hi = Math.max(...vals) * 1.05;
+    const X = ts => P + (ts - start) / (last[0] - start) * (VW - 2 * P), Y = v => bot - (v - lo) / ((hi - lo) || 1) * (bot - top);
     const line = pts => pts.map((x, i) => (i ? "L" : "M") + X(x[0]).toFixed(1) + "," + Y(x[1]).toFixed(1)).join("");
     const bandD = band.length ? band.map((b, i) => (i ? "L" : "M") + X(b[0]).toFixed(1) + "," + Y(b[3]).toFixed(1)).join("") + [...band].reverse().map(b => "L" + X(b[0]).toFixed(1) + "," + Y(b[1]).toFixed(1)).join("") + "Z" : "";
     const med = band.length ? line(band.map(b => [b[0], b[2]])) : "";
@@ -180,7 +180,7 @@
     const vsNormal = nToday ? (last[1] < nToday[0] ? W("almw.riverBelow", "below normal for late {month} (usually {usual})", { month: fmt(new Date(last[0]), TZ, { month: "long" }), usual }) : last[1] > nToday[2] ? W("almw.riverAbove", "above normal for the time of year (usually {usual})", { usual }) : W("almw.riverNormal", "about normal for the time of year")) : "";
     return `<div class="alm-k">${esc(window.T ? T("alm.river", "The River") : "The River")}</div>
       <div class="alm-t">${esc(window.T ? T("alm.riverName", "The Connecticut at Holyoke") : "The Connecticut at Holyoke")}</div>
-      <svg class="alm-day" viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect class="ink" x="${P}" y="${top}" width="${W - 2 * P}" height="${bot - top}" fill="none"/>${ticks}
+      <svg class="alm-day" viewBox="0 0 ${VW} ${H}" aria-hidden="true"><rect class="ink" x="${P}" y="${top}" width="${VW - 2 * P}" height="${bot - top}" fill="none"/>${ticks}
         ${bandD ? `<path d="${bandD}" class="normband"/><path d="${med}" class="normline" fill="none"/>` : ""}
         <path d="${line(q)}" class="ink curve" fill="none"/>
         <circle class="hodie" cx="${X(last[0])}" cy="${Y(last[1])}" r="3"/></svg>
@@ -462,22 +462,59 @@
   /* ---------- the Almanac panel ---------- */
   const CARDS = { moon: moonCard, sky: skyCard, day: dayCard, river: riverCard, meteor: meteorCard, plant: plantCard, bird: birdCard, monkeys: monkeyCard };
   const EXTRA = { beard: beardCard, santa: santaCard, advent: adventCard };
-  let ci = 0, lastName = null;
+  let lastName = null, cardTimer = 0;
   function showCardNow() { if (lastName && $("almbody")) try { $("almbody").innerHTML = (EXTRA[lastName] || CARDS[lastName])(); } catch (e) {} }
+  /* Equal time: every eligible card gets the same screen time per day. Each showing lasts DWELL (the monkeys get a longer
+     showing so the typing and the near-miss have room, and so come up less often). The next card is whichever eligible
+     one has had the least time today, ties in random order, so it works like a shuffled deck: each once before any repeats.
+     Totals are kept per day in localStorage, so a page reload carries on instead of starting over. A card that can't
+     show (no data yet) is skipped for that turn, never replaced by a particular card. */
+  const DWELL = 3 * 60000, DWELL_LONG = { monkeys: 12 * 60000 };
+  const dwellOf = n => (n === "monkeys" && window.isTG && isTG()) ? 10 * 60000 : (DWELL_LONG[n] || DWELL);
+  const ST = (() => { const d = new Date().toDateString(); try { const o = JSON.parse(localStorage.getItem("almdeck") || "{}"); if (o.d === d && o.t) return o; } catch (e) {} return { d, t: {} }; })();
+  let curName = null, curAt = 0;
+  function credit() {   // add the time the current card has been up to its total for today
+    const d = new Date().toDateString(); if (ST.d !== d) { ST.d = d; ST.t = {}; }
+    if (curName) ST.t[curName] = (ST.t[curName] || 0) + Math.min(Date.now() - curAt, dwellOf(curName) + 60000);
+    curName = null; try { localStorage.setItem("almdeck", JSON.stringify(ST)); } catch (e) {}
+  }
+  function eligible() {
+    const tg = window.isTG && isTG();
+    if (tg && MK.endedAt < 0) MK.endedAt = Date.now() - 120 * 60000;   // and not within the first hour after a load
+    let L = (tg ? ["beard"] : []).concat(advDay() ? ["advent"] : [], Object.keys(CARDS));
+    // Thanksgiving: the monkeys get a short turn only every three hours or so, so the Thanksgivings of yore have the room
+    if (tg && Date.now() - MK.endedAt < 180 * 60000) L = L.filter(n => n !== "monkeys");
+    return L;
+  }
+  function pickNext(skip) {
+    const L = eligible().filter(n => !skip.has(n)); if (!L.length) return null;
+    const known = L.filter(n => ST.t[n] != null), floor = known.length ? Math.min(...known.map(n => ST.t[n])) : 0;
+    for (const n of L) if (ST.t[n] == null) ST.t[n] = floor;   // a card that just became eligible joins level, not with a backlog
+    // compare at the middle of each card's next showing, so a long showing goes a little behind and comes out a little ahead
+    const key = n => ST.t[n] + dwellOf(n) / 2;
+    const pool = L.length > 1 ? L.filter(n => n !== lastName) : L, lo = Math.min(...pool.map(key));
+    const best = pool.filter(n => key(n) - lo < 1000);
+    return best[Math.floor(Math.random() * best.length)];
+  }
   function showCard(force) {
     const box = $("almbody"); if (!box || !A) return;
-    const tgOn = window.isTG && isTG(), base = (tgOn ? ["beard"] : []).concat(advDay() ? ["advent"] : [], Object.keys(CARDS));
-    const names = santaOn() ? base.flatMap(n => ["santa", n]) : base, pin = typeof force === "string" ? force : Q.get("alm");
-    const showing = box.dataset.card === "monkeys";
-    const tg = window.isTG && isTG();   // Thanksgiving: the monkeys get a short turn, every three hours or so, so the Thanksgivings of yore have the room
-    if (tg && MK.endedAt < 0) MK.endedAt = Date.now() - 120 * 60000;   // and not within the first hour after a load
-    if (!pin && showing && Date.now() - MK.shownAt < (tg ? 10 : 20) * 60000) return;   // the monkeys get at least 20 minutes (10 on Thanksgiving)
-    if (showing && !pin) MK.endedAt = Date.now();
-    const ALL = Object.assign({}, EXTRA, CARDS);
-    let name = ALL[pin] ? pin : names[ci++ % names.length];
-    if (!pin && name === "monkeys" && Date.now() - MK.endedAt < (tg ? 180 : 40) * 60000) name = names[ci++ % names.length];
+    clearTimeout(cardTimer);
+    const pin = typeof force === "string" ? force : Q.get("alm"), ALL = Object.assign({}, EXTRA, CARDS);
+    if (lastName === "monkeys" && box.dataset.card === "monkeys") MK.endedAt = Date.now();
+    credit();
+    // Christmas Eve: the Santa tracker takes every other turn (its own feature for the night)
+    const santa = !pin && santaOn() && lastName !== "santa";
+    const skip = new Set();
     box.classList.add("off");
-    setTimeout(() => { lastName = name; try { box.innerHTML = ALL[name](); box.dataset.card = name; box.classList.toggle("pic", !!box.querySelector(".plate")); box.parentElement.classList.toggle("pic", !!box.querySelector(".plate")); } catch (e) { if (!pin) { box.classList.remove("off"); return showCard(); } } box.classList.remove("off"); }, 700);
+    setTimeout(function put() {
+      const name = ALL[pin] ? pin : santa && !skip.has("santa") ? "santa" : pickNext(skip);
+      if (!name) { box.classList.remove("off"); cardTimer = setTimeout(showCard, DWELL); return; }
+      try { box.innerHTML = ALL[name](); } catch (e) { console.warn("almanac card skipped:", name, e && e.message); if (!pin) { skip.add(name); return put(); } }
+      lastName = name; curName = name; curAt = Date.now(); box.dataset.card = name;
+      const pic = !!box.querySelector(".plate"); box.classList.toggle("pic", pic); box.parentElement.classList.toggle("pic", pic);
+      box.classList.remove("off");
+      if (!Q.get("alm")) cardTimer = setTimeout(showCard, dwellOf(name));   // ?alm=name holds one card; showCard("name") just jumps the queue
+    }, 700);
   }
 
   /* ---------- a quirky countdown, a different one each day ---------- */
@@ -612,7 +649,6 @@
   setInterval(checkAurora, 3 * 3600000); setInterval(checkISS, 30 * 60000); setInterval(renderBanner, 5 * 60000);   // the parade banner comes and goes
   let lastDay = isoToday();
   setInterval(() => { if (isoToday() !== lastDay) { lastDay = isoToday(); daily(); } renderTide(); }, 5 * 60000);
-  setInterval(showCard, 3 * 60000);
   if (Q.get("hamlet")) setTimeout(() => showCard("monkeys"), 1500);   // ?hamlet=1: bring the monkeys up and strike after a few seconds
   setTimeout(renderTide, 15000);   // once the encrypted data has loaded
 })();
