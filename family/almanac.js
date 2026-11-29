@@ -464,15 +464,17 @@
   const EXTRA = { beard: beardCard, santa: santaCard, advent: adventCard };
   let lastName = null, cardTimer = 0;
   function showCardNow() { if (lastName && $("almbody")) try { $("almbody").innerHTML = (EXTRA[lastName] || CARDS[lastName])(); } catch (e) {} }
-  /* Equal time: every eligible card gets the same screen time per day. Each showing lasts DWELL (the monkeys get a longer
+  /* Equal time: every eligible card gets the same screen time per day (advent more, by WEIGHT). Each showing lasts DWELL (the monkeys get a longer
      showing so the typing and the near-miss have room, and so come up less often). The next card is whichever eligible
      one has had the least time today, ties in random order, so it works like a shuffled deck: each once before any repeats.
      Totals are kept per day in localStorage, so a page reload carries on instead of starting over. A card that can't
      show (no data yet) is skipped for that turn, never replaced by a particular card. */
   const DWELL = 3 * 60000, DWELL_LONG = { monkeys: 12 * 60000 };
+  // Advent (Dec 1-24) gets about a third of the slot: weight 4 against the eight regular cards (4 / (4 + 8))
+  const WEIGHT = { advent: 4 }, weightOf = n => WEIGHT[n] || 1;
   const dwellOf = n => (n === "monkeys" && window.isTG && isTG()) ? 10 * 60000 : (DWELL_LONG[n] || DWELL);
   const ST = (() => { const d = new Date().toDateString(); try { const o = JSON.parse(localStorage.getItem("almdeck") || "{}"); if (o.d === d && o.t) return o; } catch (e) {} return { d, t: {} }; })();
-  let curName = null, curAt = 0;
+  let curName = null, curAt = 0, lastPick = null;
   function credit() {   // add the time the current card has been up to its total for today
     const d = new Date().toDateString(); if (ST.d !== d) { ST.d = d; ST.t = {}; }
     if (curName) ST.t[curName] = (ST.t[curName] || 0) + Math.min(Date.now() - curAt, dwellOf(curName) + 60000);
@@ -488,11 +490,12 @@
   }
   function pickNext(skip) {
     const L = eligible().filter(n => !skip.has(n)); if (!L.length) return null;
-    const known = L.filter(n => ST.t[n] != null), floor = known.length ? Math.min(...known.map(n => ST.t[n])) : 0;
-    for (const n of L) if (ST.t[n] == null) ST.t[n] = floor;   // a card that just became eligible joins level, not with a backlog
-    // compare at the middle of each card's next showing, so a long showing goes a little behind and comes out a little ahead
-    const key = n => ST.t[n] + dwellOf(n) / 2;
-    const pool = L.length > 1 ? L.filter(n => n !== lastName) : L, lo = Math.min(...pool.map(key));
+    const known = L.filter(n => ST.t[n] != null), floor = known.length ? Math.min(...known.map(n => ST.t[n] / weightOf(n))) : 0;
+    for (const n of L) if (ST.t[n] == null) ST.t[n] = floor * weightOf(n);   // a card that just became eligible joins level, not with a backlog
+    // compare at the middle of each card's next showing, so a long showing goes a little behind and comes out a little ahead;
+    // time is divided by the card's weight, so a weight-4 card gets four times the screen time of the others
+    const key = n => (ST.t[n] + dwellOf(n) / 2) / weightOf(n);
+    const pool = L.length > 1 ? L.filter(n => n !== lastPick) : L, lo = Math.min(...pool.map(key));
     const best = pool.filter(n => key(n) - lo < 1000);
     return best[Math.floor(Math.random() * best.length)];
   }
@@ -510,7 +513,7 @@
       const name = ALL[pin] ? pin : santa && !skip.has("santa") ? "santa" : pickNext(skip);
       if (!name) { box.classList.remove("off"); cardTimer = setTimeout(showCard, DWELL); return; }
       try { box.innerHTML = ALL[name](); } catch (e) { console.warn("almanac card skipped:", name, e && e.message); if (!pin) { skip.add(name); return put(); } }
-      lastName = name; curName = name; curAt = Date.now(); box.dataset.card = name;
+      lastName = name; if (name !== "santa") lastPick = name; curName = name; curAt = Date.now(); box.dataset.card = name;
       const pic = !!box.querySelector(".plate"); box.classList.toggle("pic", pic); box.parentElement.classList.toggle("pic", pic);
       box.classList.remove("off");
       if (!Q.get("alm")) cardTimer = setTimeout(showCard, dwellOf(name));   // ?alm=name holds one card; showCard("name") just jumps the queue
