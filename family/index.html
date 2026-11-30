@@ -322,9 +322,9 @@ html.snowtest .drift { transition: none; }
 #wxfx { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 0; pointer-events: none; overflow: hidden; --wx: 214, 226, 250; }
 html[data-look="bauhaus"] #wxfx { --wx: 40, 60, 95; }
 #wxfx i { position: absolute; top: 0; display: block; will-change: transform, opacity; opacity: 0; }
-#wxfx i.r { width: 1px; height: 2.4rem; background: linear-gradient(rgba(var(--wx), 0), rgba(var(--wx), .38)); animation: wxrain 1.1s linear infinite; }
-#wxfx i.r2 { background: linear-gradient(rgba(var(--wx), 0), rgba(var(--wx), .52)); }
-#wxfx i.r3 { background: linear-gradient(rgba(var(--wx), 0), rgba(var(--wx), .66)); }
+#wxfx i.r { width: 1px; height: 3rem; background: linear-gradient(rgba(var(--wx), 0), rgba(var(--wx), .66)); animation: wxrain 1.1s linear infinite; }
+#wxfx i.r2 { background: linear-gradient(rgba(var(--wx), 0), rgba(var(--wx), .86)); }
+#wxfx i.r3 { width: 1.5px; background: linear-gradient(rgba(var(--wx), .08), rgba(var(--wx), 1)); }
 #wxfx i.s { border-radius: 50%; background: rgba(var(--wx), .5); animation: wxsnowA 12s linear infinite; }
 #wxfx i.s.b { animation-name: wxsnowB; }
 @keyframes wxrain { 0% { transform: translate3d(0, -12vh, 0) rotate(12deg); opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { transform: translate3d(-24vh, 108vh, 0) rotate(12deg); opacity: 0; } }
@@ -334,7 +334,7 @@ html[data-look="bauhaus"] #wxfx { --wx: 40, 60, 95; }
   75% { transform: translate3d(-1.1rem, 78vh, 0); } 94% { opacity: 1; } 100% { transform: translate3d(-.3rem, 104vh, 0); opacity: 0; } }
 /* most of it falls through the header band (behind the date, clock and weather), the rest down the gutters */
 #wxh { position: absolute; left: 0; right: 0; top: 0; overflow: hidden; }
-#wxh i.r { height: 1.6rem; animation-name: wxrainH; }
+#wxh i.r { height: 2rem; animation-name: wxrainH; }
 #wxh i.s { animation-name: wxsnowHA; } #wxh i.s.b { animation-name: wxsnowHB; }
 @keyframes wxrainH { 0% { transform: translate3d(0, -2rem, 0) rotate(12deg); opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translate3d(-2.6rem, 11rem, 0) rotate(12deg); opacity: 0; } }
 @keyframes wxsnowHA { 0% { transform: translate3d(0, -.5rem, 0); opacity: 0; } 10% { opacity: 1; } 33% { transform: translate3d(.9rem, 3rem, 0); } 66% { transform: translate3d(-.3rem, 6.5rem, 0); } 88% { opacity: 1; } 100% { transform: translate3d(.4rem, 10rem, 0); opacity: 0; } }
@@ -1346,7 +1346,7 @@ function placeDrifts() {
 }
 // Rain or snow falling at home, from the current weather code (Open-Meteo / WMO). ?wx=rain|snow|sleet, with light- or heavy-
 // in front for intensity (?wx=heavy-snow), previews it. Turned on and off by the half-hourly weather refresh.
-const WX_LIVE = false;   // live weather drives it once Morgan has seen the previews; until then only ?wx= shows it
+const WX_LIVE = true;   // live weather drives it (Morgan approved Nov 30, 2026); ?wx= still previews
 function wxPrecip(code) {   // -> [kind, level 1-3] or null
   const R = { 51: 1, 53: 1, 55: 2, 56: 1, 57: 2, 61: 1, 63: 2, 65: 3, 66: 1, 67: 2, 80: 1, 81: 2, 82: 3, 95: 3, 96: 3, 99: 3 }, S = { 71: 1, 73: 2, 75: 3, 77: 1, 85: 2, 86: 3 };
   if (code in S) return ["snow", S[code]];
