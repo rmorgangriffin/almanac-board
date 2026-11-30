@@ -461,7 +461,7 @@
 
   /* ---------- the Almanac panel ---------- */
   const CARDS = { moon: moonCard, sky: skyCard, day: dayCard, river: riverCard, meteor: meteorCard, plant: plantCard, bird: birdCard, monkeys: monkeyCard };
-  const EXTRA = { beard: beardCard, santa: santaCard, advent: adventCard };
+  const EXTRA = { beard: beardCard, santa: santaCard, advent: adventCard, music: npCard };
   let lastName = null, cardTimer = 0;
   function showCardNow() { if (lastName && $("almbody")) try { $("almbody").innerHTML = (EXTRA[lastName] || CARDS[lastName])(); } catch (e) {} }
   /* Equal time: every eligible card gets the same screen time per day (advent more, by WEIGHT). Each showing lasts DWELL (the monkeys get a longer
@@ -507,18 +507,88 @@
     credit();
     // Christmas Eve: the Santa tracker takes every other turn (its own feature for the night)
     const santa = !pin && santaOn() && lastName !== "santa";
+    const music = !pin && NP.on;
+    // music playing and its card already up (no Santa to alternate with): just keep it, no fade
+    if (music && !santa && lastName === "music" && box.dataset.card === "music") { cardTimer = setTimeout(showCard, DWELL); return; }
     const skip = new Set();
     box.classList.add("off");
     setTimeout(function put() {
-      const name = ALL[pin] ? pin : santa && !skip.has("santa") ? "santa" : pickNext(skip);
+      const name = ALL[pin] ? pin : santa && !skip.has("santa") ? "santa" : music && !skip.has("music") ? "music" : pickNext(skip);
       if (!name) { box.classList.remove("off"); cardTimer = setTimeout(showCard, DWELL); return; }
       try { box.innerHTML = ALL[name](); } catch (e) { console.warn("almanac card skipped:", name, e && e.message); if (!pin) { skip.add(name); return put(); } }
-      lastName = name; if (name !== "santa") lastPick = name; curName = name; curAt = Date.now(); box.dataset.card = name;
+      lastName = name; if (name !== "santa" && name !== "music") lastPick = name; curName = name === "music" ? null : name; curAt = Date.now(); box.dataset.card = name;
       const pic = !!box.querySelector(".plate"); box.classList.toggle("pic", pic); box.parentElement.classList.toggle("pic", pic);
       box.classList.remove("off");
       if (!Q.get("alm")) cardTimer = setTimeout(showCard, dwellOf(name));   // ?alm=name holds one card; showCard("name") just jumps the queue
     }, 700);
   }
+
+  /* ---------- Now playing on the Sonos (living room or kitchen) ----------
+     The Mac mini gets each change from Home Assistant, shrinks the cover art, seals it all with the board key and puts it
+     on a small Cloudflare Worker; the board polls that (every 15 s while music plays, 60 s otherwise). Sealed payload:
+     { at: ms, sessions: [{ rooms: ["Living room", "Kitchen"], state: "playing"|"paused"|"idle", title, artist, album, art: base64 jpeg | "", since: ms }] }
+     Rules (Morgan, Nov 30, 2026): after 20 s of playing it takes over the slot; its time isn't counted in the equal-time deck;
+     back to the rotation after 2 min paused or idle, or when the feed is over 10 min old; Santa keeps every other turn on Dec 24.
+     NP_URL is empty until the Worker exists, so the card is dormant and nothing is fetched.
+     Previews: ?np=playing|paused|grouped|two|noart|long|stale|idle (made-up tracks), with &alm=music to hold the card;
+     ?npurl=URL polls another sealed feed (testing). */
+  const NP_URL = "";
+  const NP_TAKE = 20e3, NP_QUIET = 2 * 60e3, NP_STALE = 10 * 60e3;
+  const NP = { on: false, p: null, quietAt: 0, txt: "", shown: "" };
+  function npDemo(kind) {
+    const now = Date.now(), art = "../img/moon-lro.webp";
+    const a = { rooms: ["Kitchen"], state: "playing", title: "The Lamplighter's Waltz", artist: "The Quiet Harbours", album: "Small Hours", artUrl: art, since: now - 60e3 };
+    const S = { playing: [a], paused: [{ ...a, state: "paused" }], grouped: [{ ...a, rooms: ["Living room", "Kitchen"] }],
+      two: [a, { rooms: ["Living room"], state: "playing", title: "Copper Kettle Blues", artist: "Marigold Station", album: "Out by the Mill", artUrl: "", since: now - 600e3 }],
+      noart: [{ ...a, artUrl: "" }], long: [{ ...a, title: "A Very Long Song Title That Keeps Going Well Past the Edge of the Card (Live at the Grange Hall, Extended)", artist: "The Extraordinarily Named Northern Valley String Collective", album: "Collected Recordings, Volumes One Through Seven" }],
+      stale: [a], idle: [{ ...a, state: "idle" }] }[kind] || [a];
+    return { at: kind === "stale" ? now - 11 * 60e3 : now, sessions: S };
+  }
+  async function npFetch() {
+    const demo = Q.get("np"); if (demo) return npDemo(demo);
+    const url = Q.get("npurl") || NP_URL; if (!url || typeof KEY === "undefined" || !KEY) return null;
+    const r = await fetch(url, { cache: "no-cache" }); if (!r.ok) throw new Error("np " + r.status);   // no-cache: the browser revalidates with the ETag, cheap when nothing changed
+    const txt = await r.text(); if (txt === NP.txt && NP.p) return NP.p;
+    const { iv, ct } = JSON.parse(txt);
+    cryptoKey = cryptoKey || await crypto.subtle.importKey("raw", b64(KEY), "AES-GCM", false, ["decrypt"]);
+    const p = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(iv) }, cryptoKey, b64(ct))));
+    NP.txt = txt; return p;
+  }
+  const npPlaying = p => (p && p.sessions || []).filter(s => s.state === "playing" && (s.title || s.artist)).sort((a, b) => (b.since || 0) - (a.since || 0));
+  const npRooms = r => (r || []).join(" + ");
+  function npCard() {
+    const p = NP.p || (Q.get("np") && npDemo(Q.get("np"))); if (!p) throw new Error("nothing playing");
+    const play = npPlaying(p), s = play[0] || (p.sessions || []).filter(x => x.title || x.artist).sort((a, b) => (b.since || 0) - (a.since || 0))[0];
+    if (!s) throw new Error("nothing playing");
+    const src = s.art ? "data:image/jpeg;base64," + s.art : s.artUrl || "";
+    const art = src ? `<img class="npart" src="${src}" alt="">` : `<div class="npart npno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>`;
+    const other = play.find(x => x !== s), paused = s.state !== "playing";
+    NP.shown = [s.title, s.artist, s.album, npRooms(s.rooms), s.state, (s.art || s.artUrl || "").length, other ? other.title : ""].join("|");
+    return `<div class="alm-k">${esc(TT("np.title", "Now playing"))}${s.rooms && s.rooms.length ? " · " + esc(npRooms(s.rooms)) : ""}</div>
+      <div class="np">${art}<div class="nptx"><div class="alm-t">${esc(s.title || "")}</div><div class="npa">${esc(s.artist || "")}</div>${s.album ? `<div class="alm-s">${esc(s.album)}</div>` : ""}
+      ${paused ? `<div class="npst">${esc(TT("np.paused", "Paused"))}</div>` : ""}</div></div>
+      ${other ? `<div class="alm-s npo">${esc(TT("np.also", "Also playing in the {room}").replace("{room}", npRooms(other.rooms)))}: ${esc(other.title || "")}${other.artist ? " · " + esc(other.artist) : ""}</div>` : ""}`;
+  }
+  function npRepaint() {   // a new track fades over; a pause or resume just changes in place
+    const box = $("almbody"); if (!box || lastName !== "music" || box.dataset.card !== "music") return;
+    const before = NP.shown, html = npCard(); if (NP.shown === before) return;
+    const same = before.split("|").slice(0, 3).join("|") === NP.shown.split("|").slice(0, 3).join("|");
+    if (same) { box.innerHTML = html; return; }
+    box.classList.add("off"); setTimeout(() => { if (lastName === "music") { box.innerHTML = npCard(); } box.classList.remove("off"); }, 700);
+  }
+  async function npTick() {
+    let p = null; try { p = await npFetch(); } catch (e) { p = NP.p; }   // a failed poll keeps the last copy until it's stale
+    const now = Date.now(), fresh = !!p && now - (p.at || 0) <= NP_STALE, play = fresh ? npPlaying(p) : [];
+    if (play.length) NP.quietAt = 0; else if (!NP.quietAt) NP.quietAt = now;
+    if (fresh) NP.p = p;
+    if (!NP.on) {
+      if (play.length && now - (play[0].since || now) >= NP_TAKE) { NP.on = true; if (!Q.get("alm")) showCard(); }
+    } else if (!fresh || (!play.length && now - NP.quietAt >= NP_QUIET)) {
+      NP.on = false; NP.p = null; if (lastName === "music" && !Q.get("alm")) showCard();   // back to the rotation (Santa's own timer hands back too)
+    } else npRepaint();
+    setTimeout(npTick, NP.on || play.length ? 15e3 : 60e3);
+  }
+  if (NP_URL || Q.get("np") || Q.get("npurl")) setTimeout(npTick, 1500);
 
   /* ---------- a quirky countdown, a different one each day ---------- */
   function nextMD(md) { const t = isoToday(), y = +t.slice(0, 4); let iso = `${y}-${md}`; if (iso < t) iso = `${y + 1}-${md}`; return iso; }
