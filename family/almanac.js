@@ -529,10 +529,10 @@
      { at: ms, sessions: [{ rooms: ["Living room", "Kitchen"], state: "playing"|"paused"|"idle", title, artist, album, art: base64 jpeg | "", since: ms }] }
      Rules (Morgan, Nov 30, 2026): after 20 s of playing it takes over the slot; its time isn't counted in the equal-time deck;
      back to the rotation after 2 min paused or idle, or when the feed is over 10 min old; Santa keeps every other turn on Dec 24.
-     NP_URL is empty until the Worker exists, so the card is dormant and nothing is fetched.
+     NP_URL is the board-np Worker (live Nov 30, 2026).
      Previews: ?np=playing|paused|grouped|two|noart|long|stale|idle (made-up tracks), with &alm=music to hold the card;
      ?npurl=URL polls another sealed feed (testing). */
-  const NP_URL = "";
+  const NP_URL = "https://board-np.rmorgangriffin.workers.dev/np.json";
   const NP_TAKE = 20e3, NP_QUIET = 2 * 60e3, NP_STALE = 10 * 60e3;
   const NP = { on: false, p: null, quietAt: 0, txt: "", shown: "" };
   function npDemo(kind) {
