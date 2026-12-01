@@ -399,7 +399,9 @@ html[data-look="volt"] .work li.past, html[data-look="rouge"] .work li.past { op
 .almbody.pic .alm-s { font-size: .62rem; line-height: 1.2; }
 .almbody.pic .alm-c { margin-top: .1rem; font-size: .42rem; opacity: .6; }
 /* now playing on the Sonos: static cover art and words, nothing animated */
-.np { display: flex; align-items: center; gap: 1.1rem; width: 100%; margin: .5rem 0 .2rem; text-align: left; min-height: 0; }
+.almbody[data-card="music"] .alm-k { letter-spacing: .16em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.np { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 1.1rem; width: 100%; margin: 0; text-align: left; min-height: 0; }
+.np .nptx { flex: 0 1 auto; max-width: 60%; }
 .npart { width: 11rem; height: 11rem; flex: none; object-fit: cover; border-radius: .3rem; box-shadow: 0 .2rem .8rem rgba(0, 0, 0, .35); }
 .npno { display: flex; align-items: center; justify-content: center; background: rgba(127, 127, 127, .12); }
 .npno svg { width: 45%; height: 45%; fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
