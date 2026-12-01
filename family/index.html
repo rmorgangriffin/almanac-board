@@ -711,7 +711,9 @@ async function renderWeather() {
     }).join("");
     if (window.wxHome) wxHome(c.weather_code);
     if (d.sunset) window.SUNSET = d.sunset[0].slice(11, 16);
-  } catch (e) { /* keep last good */ }
+  } catch (e) {   // keep last good; but if there's nothing yet (a failed load right after a reload), try again soon instead of in 30 min
+    if (!$("fc").innerHTML.trim()) setTimeout(renderWeather, 90e3);
+  }
   try {
     const w = await weather(DUBLIN, DUB), c = w.current, d = w.daily;
     $("dubnow").innerHTML = `${icon(c.weather_code)}<b class="num">${Math.round(c.temperature_2m)}°</b><span>${kind(c.weather_code)[1]}</span>`;
