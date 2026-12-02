@@ -470,10 +470,13 @@
   let advLast = -1;
   async function adventPhoto(day, n) {
     if (typeof unlock !== "function" || typeof PHOTO_DIR === "undefined") return;
-    let k = n > 1 ? Math.floor(Math.random() * n) : 0; if (n > 1 && k === advLast) k = (k + 1) % n; advLast = k;
+    // try them in a random order (last time's at the back) and show the first that's there: a photo not prepared yet
+    // (say, still only in iCloud) is skipped instead of leaving the window empty
+    const order = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - .5).sort((x, y) => (x === advLast) - (y === advLast));
     const base = `${PHOTO_DIR}advent-${String(day).padStart(2, "0")}`;
-    let bytes; try { bytes = await unlock(`${base}${k ? "-" + (k + 1) : ""}.enc`, true); } catch (e) {
-      try { bytes = await unlock(`${base}${k ? "" : "-2"}.enc`, true); } catch (e2) { return; } }
+    let bytes = null;
+    for (const k of order) { try { bytes = await unlock(`${base}${k ? "-" + (k + 1) : ""}.enc`, true); advLast = k; break; } catch (e) {} }
+    if (!bytes) return;
     const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
     const box = $("advimg"); if (!box) { URL.revokeObjectURL(url); return; }
     const im = new Image(); im.className = "ph"; im.alt = "";
