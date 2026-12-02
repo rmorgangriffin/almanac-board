@@ -429,10 +429,10 @@
   /* ---------- Advent calendar, Dec 1-24: 24 doors, today's opens, past ones stay open (family/advent.json; Seasonal.md "Advent calendar") ---------- */
   let ADV = []; fetch("advent.json", { cache: "no-cache" }).then(r => r.json()).then(j => { ADV = j; }).catch(() => {});
   const advDay = () => { const t = typeof dayIso === "function" ? dayIso() : isoToday(); return t.slice(5, 7) === "12" && +t.slice(8) <= 24 ? +t.slice(8) : 0; };
-  // rows: [day, curiosity, picture file, picture title, credit, photo]; the photo column only matters to the publish job, which
-  // seals each day's family photo as advent-DD.enc. The doors reveal the picture; picture and photo then take turns with a foil shimmer (?advphoto=1: first swap right after the reveal).
+  // rows: [day, curiosity, picture file, picture title, credit, photo]. The photo column is used only on photo doors (picture
+  // column "-"): the publish job seals those photos as advent-DD.enc (-2, -3 ... for more than one).
   // The reveal: "full" on the day's first showing (in this browser), "short" after; "still" with reduced motion.
-  // ?advreveal=full|short|still previews one; ?advcycle=N swaps picture and photo every N seconds (preview).
+  // ?advreveal=full|short|still previews one.
   function advMode(day) {
     const q = Q.get("advreveal"); if (q) return q;
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return "still";
@@ -440,64 +440,44 @@
     try { seen = localStorage.getItem("advseen") || ""; localStorage.setItem("advseen", k); } catch (e) {}
     return seen === k ? "short" : "full";
   }
-  const ADV_OPEN = { full: 1950, short: 350, still: 0 };   // when the doors part, ms into the card
+  // Each door is its vintage illustration with its curiosity and credit (Morgan, Dec 2, 2026: no family photos; the yore
+  // panel already has Decembers). A door whose picture column is "-" is a photo door instead: one of its photos at random,
+  // no illustration or credit, and the line set big (door 22, OH NO NIMPS!).
+  const advNone = v => !v || String(v).trim() === "-";
   function adventCard() {
     const rows = TT("advent.days", ADV) || [], day = advDay() || +(Q.get("door") || 0); if (!day || !rows.length) throw new Error("no advent");
     const row = rows.find(r => +r[0] === day) || rows[0], img = f => `../img/advent/${encodeURIComponent(f)}`;
     const leaf = d => `<span class="lf"><i class="f"><b>${d}</b></i><i class="b"></i></span>`;
+    const win = r => advNone(r[2]) ? `<i class="win"></i>` : `<i class="win" style="background-image:url(${img(r[2])})"></i>`;
     const doors = Array.from({ length: 24 }, (_, i) => { const d = i + 1, r = rows.find(x => +x[0] === d);
-      if (d < day && r) return `<div class="ad o"><i class="win" style="background-image:url(${img(r[2])})"></i>${leaf(d)}<em>${d}</em></div>`;
-      if (d === day) return `<div class="ad t"><i class="win" style="background-image:url(${img(row[2])})"></i>${leaf(d)}</div>`;
+      if (d < day && r) return `<div class="ad o">${win(r)}${leaf(d)}<em>${d}</em></div>`;
+      if (d === day) return `<div class="ad t">${win(row)}${leaf(d)}</div>`;
       return `<div class="ad c${d > day + 1 ? " later" : ""}"><b>${d}</b></div>`; }).join("");
-    const first = /\(first\)/i.test(row[5] || ""), nph = String(row[5] || "").split(/\s+\/\s+/).length, mode = advMode(day), t0 = Date.now();
-    setTimeout(() => adventPhoto(day, nph, first, mode, t0), 50);
+    const photo = advNone(row[2]), mode = advMode(day);
+    if (photo) { const n = advNone(row[5]) ? 0 : String(row[5]).split(/\s+\/\s+/).length; if (n) setTimeout(() => adventPhoto(day, n), 30); }
     const nsp = mode === "full" ? 8 : 4, sp0 = mode === "full" ? 2.3 : .75;
     const sparks = Array.from({ length: nsp }, (_, i) => `<i style="left:${Math.round(14 + Math.random() * 72)}%;top:${Math.round(12 + Math.random() * 76)}%;animation-delay:${(sp0 + i * .12).toFixed(2)}s"></i>`).join("");
-    const glints = Array.from({ length: 8 }, () => `<i class="gl"></i>`).join("");
-    const seal = `<i class="seal">${day}</i>`;
-    return `<div class="adv ${mode}"><div class="mkh"><span>${esc(TT("advent.title", "Advent calendar"))}</span><span>${esc(TT("advent.door", "Door"))} ${day}</span></div>
+    const seal = `<i class="seal">${day}</i>`, cred = photo ? "" : [row[3], row[4]].filter(x => !advNone(x)).join(" · ");
+    return `<div class="adv ${mode}${photo ? " photo" : ""}"><div class="mkh"><span>${esc(TT("advent.title", "Advent calendar"))}</span><span>${esc(TT("advent.door", "Door"))} ${day}</span></div>
       <div class="advb"><figure class="advpic"><div class="advwin"><i class="halo"></i>
-        <div class="advimg" id="advimg"><img class="pic" src="${img(row[2])}" alt=""><i class="band"></i>${glints}</div>
-        <i class="spill"></i><span class="dl l"><i class="f">${seal}</i><i class="b"></i></span><span class="dl r"><i class="f">${seal}</i><i class="b"></i></span><i class="seam"></i><span class="spark">${sparks}</span></div>
+        <div class="advimg" id="advimg">${photo ? "" : `<img class="pic" src="${img(row[2])}" alt="">`}</div>
+        <i class="spill"></i><span class="dl l"><i class="f">${seal}</i><i class="b"></i></span><span class="dl r"><i class="f">${seal}</i><i class="b"></i></span><i class="seam"></i><span class="spark">${sparks}</span>
+        <i class="advnum"><b>${day}</b></i></div>
         <figcaption>${esc(row[1] || "")}</figcaption></figure><div class="advdoors">${doors}</div></div>
-      <div class="stcred" id="advcred">${esc([row[3], row[4]].filter(Boolean).join(" · "))}</div></div>`;
+      <div class="stcred">${esc(cred)}</div></div>`;
   }
-  // The foil shimmer, the signature swap between picture and photo, either way: a gold band sweeps across with 4-8 glints
-  // following it, and the images change under the band's peak (about half a second in).
-  function advShimmer(box, toPhoto, first) {
-    const gl = box.querySelectorAll(".gl"), n = 4 + Math.floor(Math.random() * 5);
-    gl.forEach((g, i) => { const x = 6 + Math.random() * 88; g.style.display = i < n ? "" : "none";
-      g.style.left = x.toFixed(1) + "%"; g.style.top = (8 + Math.random() * 84).toFixed(1) + "%"; g.style.animationDelay = (.12 + x / 100 * .7).toFixed(2) + "s"; });
-    box.classList.remove("shim"); void box.offsetWidth; box.classList.add("shim");
-    setTimeout(() => { box.classList.toggle("showph", toPhoto); const c = $("advcred"); if (c && first) c.style.visibility = toPhoto ? "hidden" : ""; }, 500);
-    setTimeout(() => box.classList.remove("shim"), 1250);
-  }
-  // several photos on a door (" / " in the photo column): one at random each showing, never the same twice running.
-  // Then the picture and the photo take turns for as long as the card is up (picture 30 s, photo 45 s), each swap a shimmer.
-  // "(first)": the photo is what the doors reveal, and the picture's credit hides while the photo shows.
-  let advLast = -1, advCyc = 0;
-  async function adventPhoto(day, n, first, mode, t0) {
-    clearTimeout(advCyc);
+  // a photo door's photos (" / " in the photo column): one at random each showing, never the same twice running
+  let advLast = -1;
+  async function adventPhoto(day, n) {
     if (typeof unlock !== "function" || typeof PHOTO_DIR === "undefined") return;
     let k = n > 1 ? Math.floor(Math.random() * n) : 0; if (n > 1 && k === advLast) k = (k + 1) % n; advLast = k;
     const base = `${PHOTO_DIR}advent-${String(day).padStart(2, "0")}`;
     let bytes; try { bytes = await unlock(`${base}${k ? "-" + (k + 1) : ""}.enc`, true); } catch (e) {
-      if (!k) return; try { bytes = await unlock(`${base}.enc`, true); } catch (e2) { return; } }
+      try { bytes = await unlock(`${base}${k ? "" : "-2"}.enc`, true); } catch (e2) { return; } }
     const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
     const box = $("advimg"); if (!box) { URL.revokeObjectURL(url); return; }
     const im = new Image(); im.className = "ph"; im.alt = "";
-    im.onload = () => {
-      if (!box.isConnected) return;
-      box.insertBefore(im, box.querySelector(".band"));
-      const cyc = +(Q.get("advcycle") || 0) * 1000, PIC = cyc || 30000, PH = cyc || 45000, open = ADV_OPEN[mode] || 0;
-      let onPh = false;
-      const step = () => { if (!box.isConnected) return; onPh = !onPh; advShimmer(box, onPh, first); advCyc = setTimeout(step, onPh ? PH : PIC); };
-      const since = Date.now() - t0;
-      if (first && since < open - 150) {   // loaded before the doors part: the doors reveal the photo itself
-        box.classList.add("showph"); onPh = true; const c = $("advcred"); if (c) c.style.visibility = "hidden"; advCyc = setTimeout(step, PH);
-      } else if (first) advCyc = setTimeout(step, Math.max(300, open + 1200 - since));
-      else advCyc = setTimeout(step, Math.max(300, (Q.get("advphoto") ? open + 2600 : PIC) - since));
-    };
+    im.onload = () => { if (box.isConnected) box.appendChild(im); };
     im.src = url;
   }
 
