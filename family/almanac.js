@@ -429,33 +429,55 @@
   /* ---------- Advent calendar, Dec 1-24: 24 doors, today's opens, past ones stay open (family/advent.json; Seasonal.md "Advent calendar") ---------- */
   let ADV = []; fetch("advent.json", { cache: "no-cache" }).then(r => r.json()).then(j => { ADV = j; }).catch(() => {});
   const advDay = () => { const t = typeof dayIso === "function" ? dayIso() : isoToday(); return t.slice(5, 7) === "12" && +t.slice(8) <= 24 ? +t.slice(8) : 0; };
-  // rows: [day, curiosity, picture file, picture title, credit, photo]; the photo column only matters to the publish job, which
-  // seals each day's family photo as advent-DD.enc. The picture shows first, then the photo fades in (?advphoto=1: straight away).
+  // rows: [day, curiosity, picture file, picture title, credit, photo]. The photo column is used only on photo doors (picture
+  // column "-"): the publish job seals those photos as advent-DD.enc (-2, -3 ... for more than one).
+  // The reveal: "full" on the day's first showing (in this browser), "short" after; "still" with reduced motion.
+  // ?advreveal=full|short|still previews one.
+  function advMode(day) {
+    const q = Q.get("advreveal"); if (q) return q;
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return "still";
+    const k = new Date().getFullYear() + "-" + day; let seen = "";
+    try { seen = localStorage.getItem("advseen") || ""; localStorage.setItem("advseen", k); } catch (e) {}
+    return seen === k ? "short" : "full";
+  }
+  // Each door is its vintage illustration with its curiosity and credit (Morgan, Dec 2, 2026: no family photos; the yore
+  // panel already has Decembers). A door whose picture column is "-" is a photo door instead: one of its photos at random,
+  // no illustration or credit, and the line set big (door 22, OH NO NIMPS!).
+  const advNone = v => !v || String(v).trim() === "-";
   function adventCard() {
     const rows = TT("advent.days", ADV) || [], day = advDay() || +(Q.get("door") || 0); if (!day || !rows.length) throw new Error("no advent");
     const row = rows.find(r => +r[0] === day) || rows[0], img = f => `../img/advent/${encodeURIComponent(f)}`;
+    const leaf = d => `<span class="lf"><i class="f"><b>${d}</b></i><i class="b"></i></span>`;
+    const win = r => advNone(r[2]) ? `<i class="win"></i>` : `<i class="win" style="background-image:url(${img(r[2])})"></i>`;
     const doors = Array.from({ length: 24 }, (_, i) => { const d = i + 1, r = rows.find(x => +x[0] === d);
-      if (d < day && r) return `<div class="ad o" style="background-image:url(${img(r[2])})"><span>${d}</span></div>`;
-      if (d === day) return `<div class="ad t" style="background-image:url(${img(row[2])})"><i class="leaf"><span>${d}</span></i></div>`;
-      return `<div class="ad"><span>${d}</span></div>`; }).join("");
-    const first = /\(first\)/i.test(row[5] || ""), nph = String(row[5] || "").split(/\s+\/\s+/).length;
-    setTimeout(() => adventPhoto(day, nph, first), 50);
-    return `<div class="adv"><div class="mkh"><span>${esc(TT("advent.title", "Advent calendar"))}</span><span>${esc(TT("advent.door", "Door"))} ${day}</span></div>
-      <div class="advb"><figure class="advpic"><div class="advimg" id="advimg" style="--phd:${Q.get("advphoto") || first ? 1 : 75}s"><img src="${img(row[2])}" alt=""></div><figcaption>${esc(row[1] || "")}</figcaption></figure><div class="advdoors">${doors}</div></div>
-      <div class="stcred" id="advcred">${esc([row[3], row[4]].filter(Boolean).join(" · "))}</div></div>`;
+      if (d < day && r) return `<div class="ad o">${win(r)}${leaf(d)}<em>${d}</em></div>`;
+      if (d === day) return `<div class="ad t">${win(row)}${leaf(d)}</div>`;
+      return `<div class="ad c${d > day + 1 ? " later" : ""}"><b>${d}</b></div>`; }).join("");
+    const photo = advNone(row[2]), mode = advMode(day);
+    if (photo) { const n = advNone(row[5]) ? 0 : String(row[5]).split(/\s+\/\s+/).length; if (n) setTimeout(() => adventPhoto(day, n), 30); }
+    const nsp = mode === "full" ? 8 : 4, sp0 = mode === "full" ? 2.3 : .75;
+    const sparks = Array.from({ length: nsp }, (_, i) => `<i style="left:${Math.round(14 + Math.random() * 72)}%;top:${Math.round(12 + Math.random() * 76)}%;animation-delay:${(sp0 + i * .12).toFixed(2)}s"></i>`).join("");
+    const seal = `<i class="seal">${day}</i>`, cred = photo ? "" : [row[3], row[4]].filter(x => !advNone(x)).join(" · ");
+    return `<div class="adv ${mode}${photo ? " photo" : ""}"><div class="mkh"><span>${esc(TT("advent.title", "Advent calendar"))}</span><span>${esc(TT("advent.door", "Door"))} ${day}</span></div>
+      <div class="advb"><figure class="advpic"><div class="advwin"><i class="halo"></i>
+        <div class="advimg" id="advimg">${photo ? "" : `<img class="pic" src="${img(row[2])}" alt="">`}</div>
+        <i class="spill"></i><span class="dl l"><i class="f">${seal}</i><i class="b"></i></span><span class="dl r"><i class="f">${seal}</i><i class="b"></i></span><i class="seam"></i><span class="spark">${sparks}</span>
+        <i class="advnum"><b>${day}</b></i></div>
+        <figcaption>${esc(row[1] || "")}</figcaption></figure><div class="advdoors">${doors}</div></div>
+      <div class="stcred">${esc(cred)}</div></div>`;
   }
-  // several photos on a door (" / " in the photo column): one at random each showing, never the same twice running
+  // a photo door's photos (" / " in the photo column): one at random each showing, never the same twice running
   let advLast = -1;
-  async function adventPhoto(day, n, first) {
+  async function adventPhoto(day, n) {
     if (typeof unlock !== "function" || typeof PHOTO_DIR === "undefined") return;
     let k = n > 1 ? Math.floor(Math.random() * n) : 0; if (n > 1 && k === advLast) k = (k + 1) % n; advLast = k;
     const base = `${PHOTO_DIR}advent-${String(day).padStart(2, "0")}`;
     let bytes; try { bytes = await unlock(`${base}${k ? "-" + (k + 1) : ""}.enc`, true); } catch (e) {
-      if (!k) return; try { bytes = await unlock(`${base}.enc`, true); } catch (e2) { return; } }
+      try { bytes = await unlock(`${base}${k ? "" : "-2"}.enc`, true); } catch (e2) { return; } }
     const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
     const box = $("advimg"); if (!box) { URL.revokeObjectURL(url); return; }
     const im = new Image(); im.className = "ph"; im.alt = "";
-    im.onload = () => { box.appendChild(im); const c = first && $("advcred"); if (c) c.style.visibility = "hidden"; };   // the vintage credit reads oddly under a family photo
+    im.onload = () => { if (box.isConnected) box.appendChild(im); };
     im.src = url;
   }
 
