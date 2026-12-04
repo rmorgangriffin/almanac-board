@@ -299,6 +299,20 @@ html[data-look="shamrock"] { --ink: #0a2215; --panel: #10321f; --line: #23573a; 
 html[data-look="bloomsday"] { --ink: #13201c; --panel: #1b2d27; --line: #345247; --fg: #f4ecd8; --muted: #a8b9a8; --amber: #e8b04b; --sage: #8fcf9f; --lilac: #c9a6e0; --rose: #e98a7a; --display: "IM Fell English", Georgia, serif; --gamebg: #0b1411; }
 html[data-look="bloomsday"] .season { font-style: italic; }
 
+/* Hanukkah looks: shown on the eight days (evenings all Hanukkah, daytime alternating with the season's looks) */
+html[data-look="menorah"] { --ink: #0a1230; --panel: #111d47; --line: #2a3a78; --fg: #f5f3ff; --muted: #a9b4e0; --amber: #ffd25e; --sage: #8fd0ff; --lilac: #e6e9ff; --rose: #ffc98a; --display: "DM Serif Display", Georgia, serif; --gamebg: #060b1f; }
+html[data-look="menorah"] body { background: radial-gradient(ellipse at 50% 0%, #1d2d6e 0%, #0a1230 60%); }
+html[data-look="menorah"] .panel { border-color: #3a4c94; }
+html[data-look="dreidel"] { --ink: #0c2a5c; --panel: #12397a; --line: #3a64a8; --fg: #ffffff; --muted: #c3d3ee; --amber: #e9eef7; --sage: #ffd25e; --lilac: #9fd0ff; --rose: #ffd25e; --display: "Fraunces", Georgia, serif; --gamebg: #08204a; }
+html[data-look="dreidel"] body { background: linear-gradient(180deg, #0c2a5c 0%, #163f86 100%); }
+html[data-look="dreidel"] .panel { border-color: #c9d6ec; }
+.season .hanuk { font-size: 1.95rem; color: #ffd25e; }
+html[data-look="dreidel"] .season .hanuk { color: #ffffff; }
+.season .hanuk .menorah { height: 3.4rem; vertical-align: -.95rem; margin-right: .7rem; }
+.season .hanuk small { font-size: .95rem; }
+.season .hanuk + div { font-size: 1.05rem; opacity: .85; }
+.season .hanuk + div .menorah { display: none; }
+
 /* header line on seasonal boards and special days */
 .season { margin-top: .45rem; font-family: var(--display); font-size: 1.35rem; color: var(--amber); }
 .season .menorah { height: 1.9rem; width: auto; vertical-align: -.35rem; margin-right: .5rem; }
@@ -1065,6 +1079,9 @@ function tick() {
 }
 
 /* ---------- looks: a different arrangement each hour ---------- */
+// Hanukkah: first candle's evening each year (Hebcal). Night N starts at sunset; the day after belongs to the same night.
+const HANUKKAH = { 2026: "2026-12-04", 2027: "2027-12-24", 2028: "2028-12-12", 2029: "2029-12-01", 2030: "2030-12-20" };
+const HANUK_LOOKS = [["menorah", "Menorah"], ["dreidel", "Dreidel"]];
 const LOOKS = [["midnight", "Midnight"], ["harbor", "Harbor"], ["tropic", "Tropic"], ["orchard", "Orchard"], ["ember", "Ember"], ["jewel", "Jewel"], ["phosphor", "Phosphor"], ["dusk", "Dusk"], ["canyon", "Canyon"], ["quilt", "Quilt"], ["coral", "Coral"], ["walnut", "Walnut"], ["volt", "Volt"], ["rouge", "Rouge"]];
 // Trial looks: preview only (?look=t-split etc.), not in the rotation.
 const TRIAL_LOOKS = [];   // preview-only looks (?look=name), none at the moment
@@ -1073,12 +1090,16 @@ const forcedLook = new URLSearchParams(location.search).get("look");
 const SEASON = new URLSearchParams(location.search).get("season");
 const SEASON_LOOKS = {
   christmas: [["holly", "Holly"], ["frost", "Frost"]], halloween: [["pumpkin", "Pumpkin"]], newyear: [["confetti", "Confetti"]],
-  stpatrick: [["shamrock", "Shamrock"]], bloomsday: [["bloomsday", "Bloomsday"]]
+  stpatrick: [["shamrock", "Shamrock"]], bloomsday: [["bloomsday", "Bloomsday"]], hanukkah: HANUK_LOOKS
 };
 window.WALK_SEASON = SEASON;
 let lookNow = "";
 function applyLook() {
-  const list = SEASON_LOOKS[SEASON] || LOOKS;
+  let list = SEASON_LOOKS[SEASON] || LOOKS;
+  if (!forcedLook && hanukkahNight(dayIso()) >= 0) {   // Hanukkah: its looks all evening, alternating hourly by day
+    const evening = nowHM() >= (window.SUNSET || "16:15");
+    list = evening ? HANUK_LOOKS : list.flatMap((l, k) => [HANUK_LOOKS[k % 2], l]);
+  }
   const p = {}; for (const x of new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date())) p[x.type] = x.value;
   const t = isoToday(), doy = Math.round((Date.parse(t) - Date.parse(t.slice(0, 4) + "-01-01")) / DAY);
   const all = [...LOOKS, ...Object.values(SEASON_LOOKS).flat(), ...TRIAL_LOOKS];
@@ -1392,10 +1413,9 @@ function seasonLine(today) {
   }
   return "";
 }
-// Hanukkah: first candle's evening each year (Hebcal). Night N starts at sunset; the day after belongs to the same night.
-const HANUKKAH = { 2026: "2026-12-04", 2027: "2027-12-24", 2028: "2028-12-12", 2029: "2029-12-01", 2030: "2030-12-20" };
 function hanukkahNight(today) {
-  if (Q.get("hanukkah")) return +Q.get("hanukkah");
+  const q = new URLSearchParams(location.search);
+  if (q.get("hanukkah")) return +q.get("hanukkah");
   const evening = nowHM() >= (window.SUNSET || "16:15");
   for (const y of [+today.slice(0, 4), +today.slice(0, 4) - 1]) {
     const s = HANUKKAH[y]; if (!s) continue;
@@ -1414,7 +1434,7 @@ function menorah(n) {
 function hanukkahLine(today) {
   const n = hanukkahNight(today);
   if (n < 0) return "";
-  if (n === 0) return menorah(0) + CH("special.hanukkahEve", "Hanukkah begins tonight");
+  if (n === 0) return menorah(0) + CH("special.hanukkahEve", "Hanukkah begins tonight // Chag Sameach");
   return menorah(n) + CH("special.hanukkahNight", "Night {n} of Hanukkah // Chag Sameach", { n });
 }
 function specialLine(today) {
@@ -1427,7 +1447,8 @@ let specialToday = false;
 function renderSeason() {
   const today = dayIso(), s = seasonLine(today), sp = specialLine(today) || (Q.get("party") ? "Hercules: 10 years home" : "");
   specialToday = !!sp || (SEASON === "newyear" && md(today) === "01-01");
-  const el = $("season"); el.innerHTML = [s, hanukkahLine(today), sp ? `🎉 ${sp}` : ""].filter(Boolean).map(x => `<div>${x}</div>`).join(""); el.hidden = !el.innerHTML;
+  const h = hanukkahLine(today);
+  const el = $("season"); el.innerHTML = (h ? `<div class="hanuk">${h}</div>` : "") + [s, sp ? `🎉 ${sp}` : ""].filter(Boolean).map(x => `<div>${x}</div>`).join(""); el.hidden = !el.innerHTML;
 }
 function confetti(n = 40) {
   if (LITE) return;
@@ -1440,9 +1461,9 @@ function confetti(n = 40) {
     document.body.appendChild(c); setTimeout(() => c.remove(), 11000);
   }
 }
-if (SEASON === "christmas") {
+if (SEASON === "christmas" || hanukkahNight(dayIso()) >= 0) {
   const l = document.createElement("div"); l.id = "lights";
-  const B = ["#ff4d4d", "#ffd84a", "#4dd68c", "#5aa8ff", "#ff8ad8"];
+  const B = hanukkahNight(dayIso()) >= 0 ? ["#5aa8ff", "#ffffff", "#ffd25e", "#c9d6ec", "#2f6bff"] : ["#ff4d4d", "#ffd84a", "#4dd68c", "#5aa8ff", "#ff8ad8"];
   l.innerHTML = Array.from({ length: 28 }, (_, i) => `<i style="--b:${B[i % 5]};animation-delay:${-(i * 0.7) % 3}s"></i>`).join("");
   document.body.appendChild(l);
 }
