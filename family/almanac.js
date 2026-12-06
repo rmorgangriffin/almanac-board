@@ -589,10 +589,26 @@
     const art = src ? `<img class="npart" src="${src}" alt="">` : `<div class="npart npno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>`;
     const other = play.find(x => x !== s), paused = s.state !== "playing";
     NP.shown = [s.title, s.artist, s.album, npRooms(s.rooms), s.state, (s.art || s.artUrl || "").length, other ? other.title : ""].join("|");
+    setTimeout(npFit, 20);
     return `<div class="alm-k">${esc(TT("np.title", "Now playing"))}${s.rooms && s.rooms.length ? " · " + esc(npRooms(s.rooms)) : ""}</div>
       <div class="np">${art}<div class="nptx"><div class="alm-t">${esc(s.title || "")}</div><div class="npa">${esc(s.artist || "")}</div>${s.album ? `<div class="alm-s">${esc(s.album)}</div>` : ""}
       ${paused ? `<div class="npst">${esc(TT("np.paused", "Paused"))}</div>` : ""}</div></div>
       ${other ? `<div class="alm-s npo">${esc(TT("np.also", "Also playing in the {room}").replace("{room}", npRooms(other.rooms)))}: ${esc(other.title || "")}${other.artist ? " · " + esc(other.artist) : ""}</div>` : ""}`;
+  }
+  // Size it to the slot: the cover as tall as the space allows (at most half the width), then the words start large and
+  // step down until they fit beside it, so a long title wraps or shrinks but is never cut off.
+  function npFit() {
+    const box = $("almbody"), np = box && box.dataset.card === "music" && box.querySelector(".np"); if (!np) return;
+    const art = np.querySelector(".npart"), tx = np.querySelector(".nptx"); if (!art || !tx) return;
+    const H = np.clientHeight, W = np.clientWidth, side = Math.max(120, Math.floor(Math.min(H, W * .5)));
+    art.style.width = art.style.height = side + "px";
+    tx.style.maxHeight = H + "px";
+    let f = Math.min(52, Math.round(side * .2));
+    // whole words first (a word wider than the column counts as not fitting); only at the smallest size may a word break
+    tx.classList.remove("brk");
+    const fits = () => tx.scrollHeight <= H + 1 && [...tx.children].every(c => c.scrollWidth <= tx.clientWidth + 1);
+    for (; f > 18; f = Math.floor(f * .93)) { tx.style.fontSize = f + "px"; if (fits()) return; }
+    tx.style.fontSize = "18px"; tx.classList.add("brk");
   }
   function npRepaint() {   // a new track fades over; a pause or resume just changes in place
     const box = $("almbody"); if (!box || lastName !== "music" || box.dataset.card !== "music") return;
