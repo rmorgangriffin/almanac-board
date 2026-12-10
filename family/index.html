@@ -459,7 +459,7 @@ html[data-look="volt"] .work li.past, html[data-look="rouge"] .work li.past { op
    a warm spill, the picture rising, a few sparkles, then the curiosity). Full version on the day's first showing, short after.
    Every swap between the vintage picture and the family photo is the foil shimmer: a diagonal gold band with glints.
    Transform and opacity only (the Pi); no var() inside keyframes. ---------- */
-.adv { position: relative; padding: .5rem .6rem .4rem; border-radius: .35rem; background: radial-gradient(ellipse at 25% 0%, #22533f 0%, #153a2d 55%, #0d261e 100%); box-shadow: inset 0 0 0 1px rgba(214, 178, 94, .5), inset 0 0 1.4rem rgba(0, 0, 0, .45); }
+.adv { position: relative; min-width: 0; padding: .5rem .6rem .4rem; border-radius: .35rem; background: radial-gradient(ellipse at 25% 0%, #22533f 0%, #153a2d 55%, #0d261e 100%); box-shadow: inset 0 0 0 1px rgba(214, 178, 94, .5), inset 0 0 1.4rem rgba(0, 0, 0, .45); }
 .adv .mkh { color: #cdb57e; }
 .adv .mkh span:last-child { color: #f2d892; }
 .advb { flex: 1 1 0; min-height: 0; display: flex; gap: .7rem; }
@@ -480,8 +480,11 @@ html[data-look="volt"] .work li.past, html[data-look="rouge"] .work li.past { op
 /* the day's number: a gold-foil numeral on an evergreen medallion set into the frame's top-left corner; it lands as the doors open */
 .advwin .advnum { position: absolute; left: -.6rem; top: .35rem; width: 4.2rem; height: 4.2rem; border-radius: 50%; z-index: 8; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(circle at 38% 32%, #2b6a52, #164234 62%, #0e2c22); box-shadow: 0 0 0 2px #e8cf8c, 0 0 0 4px rgba(14, 44, 34, .9), 0 0 0 5px rgba(232, 207, 140, .55), 0 .2rem .6rem rgba(0, 0, 0, .6); }
-.advwin .advnum b { font-family: var(--display); font-weight: 700; font-size: 2.3rem; line-height: 1; margin-top: -.1rem;
+.advwin .advnum b { font-family: var(--display); font-weight: 700; font-size: 2.3rem; line-height: 1; margin-top: -.1rem; white-space: nowrap; padding: .08em .14em; letter-spacing: -.02em;
   background: linear-gradient(175deg, #fff6d6 0%, #f0c968 42%, #fde9ad 58%, #b88a33 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #f0cf7a; }
+/* two-digit days: smaller, so the numeral sits inside the circle even in a wider fallback serif (the Pi clipped the 0 of 10, Dec 10, 2026);
+   the padding gives the gold text-clip room past the glyph edges */
+.advwin .advnum.two b { font-size: 1.85rem; letter-spacing: -.05em; }
 .adv.full .advnum { animation: advland .9s cubic-bezier(.3, 1.6, .55, 1) 2.55s both; }
 .adv.short .advnum { animation: advland .7s cubic-bezier(.3, 1.6, .55, 1) .9s both; }
 @keyframes advland { from { opacity: 0; transform: scale(.3) rotate(-25deg); } to { opacity: 1; transform: scale(1) rotate(0deg); } }
@@ -551,6 +554,8 @@ html[data-look="volt"] .work li.past, html[data-look="rouge"] .work li.past { op
 /* the wide panel (no "of yore" photo beside it): a smaller window and the doors in 3 rows of 8 */
 .board.nopast .advpic { flex-basis: 29%; }
 .board.nopast .advpic figcaption { font-size: .82rem; }
+/* the picture credit: one line, cut with an ellipsis inside the card rather than running off it */
+.adv .stcred { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; min-width: 0; }
 .board.nopast .ad b { font-size: 1.2rem; }
 .board.nopast .advdoors { grid-template-columns: repeat(8, 1fr); grid-auto-rows: auto; align-content: center; }
 .ad.c b { margin-right: 12%; }

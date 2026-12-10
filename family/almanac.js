@@ -462,7 +462,7 @@
       <div class="advb"><figure class="advpic"><div class="advwin"><i class="halo"></i>
         <div class="advimg" id="advimg">${photo ? "" : `<img class="pic" src="${img(row[2])}" alt="">`}</div>
         <i class="spill"></i><span class="dl l"><i class="f">${seal}</i><i class="b"></i></span><span class="dl r"><i class="f">${seal}</i><i class="b"></i></span><i class="seam"></i><span class="spark">${sparks}</span>
-        <i class="advnum"><b>${day}</b></i></div>
+        <i class="advnum${day > 9 ? " two" : ""}"><b>${day}</b></i></div>
         <figcaption>${esc(row[1] || "")}</figcaption></figure><div class="advdoors">${doors}</div></div>
       <div class="stcred">${esc(cred)}</div></div>`;
   }
@@ -654,16 +654,39 @@
     let leap = y; while (!(leap % 4 === 0 && (leap % 100 !== 0 || leap % 400 === 0)) || `${leap}-02-29` < t) leap++;
     L.push(OD("leap", "{n} days until the next leap day, February 29, {year}", { n: B(daysTo(`${leap}-02-29`)), year: leap }));
     L.push(OD("halley", "{n} days until Halley’s Comet swings back round the Sun", { n: B(daysTo("2061-07-28").toLocaleString("en-US")) }));
+    // never two countdowns to the same thing: a seasonal board's line under the date already counts down to its own day
+    // (Christmas board: "15 days till Christmas"), so the generic one is left out there (Dec 10, 2026)
     const xmas = daysTo(nextMD("12-25"));
-    L.push(xmas === 0 ? OD("christmasDay", "Christmas: today") : OD("christmas", "{n} day{s} until Christmas", { n: B(xmas), s: S(xmas) }));
+    if (window.WALK_SEASON !== "christmas") L.push(xmas === 0 ? OD("christmasDay", "Christmas: today") : OD("christmas", "{n} day{s} until Christmas", { n: B(xmas), s: S(xmas) }));
     return L;
   }
+  // "coming home" countdowns: the Family board note's dated list (name | YYYY-MM-DD), shown for the three weeks before each
+  // date and on the day. Names travel only in the encrypted copy data; there are no defaults here.
+  const HOME_DAYS = 21;
+  function homeLines() {
+    const rows = TT("odd.homecomings", null); if (!Array.isArray(rows)) return [];
+    const t = typeof dayIso === "function" ? dayIso() : isoToday(), out = [];
+    for (const r of rows) {
+      if (!Array.isArray(r) || r.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(String(r[1]).trim())) continue;
+      const n = Math.round((Date.parse(String(r[1]).trim()) - Date.parse(t)) / DAY), name = esc(r[0]);
+      if (n < 0 || n > HOME_DAYS) continue;
+      out.push([n, n ? OD("home", "{n} day{s} until {name} comes home", { n: B(n), s: S(n), name }) : OD("homeDay", "{name} comes home today", { name })]);
+    }
+    return out.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  }
+  // one slot under the date: the day's countdown, taking turns with any coming-home ones (a new one every few minutes)
+  const ODD_TURN = 3 * 60e3;
+  let oddTimer = 0;
   function renderOdd() {
     const el = $("odd"); if (!el) return;
+    clearTimeout(oddTimer);
     if (window.isTG && isTG()) { el.innerHTML = W("thanksgiving.today", "Thanksgiving: today"); el.hidden = false; return; }
     const L = oddLines(), t = isoToday(), doy = Math.round((Date.parse(t) - Date.parse(t.slice(0, 4) + "-01-01")) / DAY);
     const pick = Q.get("odd") != null ? +Q.get("odd") : doy;
-    el.innerHTML = L[pick % L.length]; el.hidden = false;
+    const turns = [...homeLines(), L[pick % L.length]];
+    const slot = Q.get("oddturn") != null ? +Q.get("oddturn") : Math.floor(Date.now() / ODD_TURN);
+    el.innerHTML = turns[slot % turns.length]; el.hidden = false;
+    if (turns.length > 1 && Q.get("oddturn") == null) oddTimer = setTimeout(renderOdd, ODD_TURN - Date.now() % ODD_TURN + 50);
   }
 
   /* ---------- Po's panel: the date in Irish, Dublin's tides ---------- */
