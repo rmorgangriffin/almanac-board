@@ -2,6 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- The wall is a touch screen: no text selection, "Copy" bubble, long-press menu or tap flash on any board (Dec 13, 2026). -->
+<style>html, body, html * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }</style>
+<script>(function () { try {
+  window.addEventListener("contextmenu", function (e) { e.preventDefault(); }, true);
+  document.addEventListener("selectionchange", function () { var s = window.getSelection && window.getSelection(); if (s && s.type === "Range") s.removeAllRanges(); });
+} catch (e) {} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Boards</title>
@@ -151,7 +157,7 @@ function backToSchedule() {
 function gestures(doc) {
   if (!doc || doc.__touch) return; doc.__touch = 1;
   const st = doc.createElement("style");
-  st.textContent = "html { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }";
+  st.textContent = "html { touch-action: none; } html, body, html * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }";
   (doc.head || doc.documentElement).appendChild(st);
   let s = null, lp = 0, eat = 0;
   const ovl = () => !!doc.documentElement.dataset.ovl;
@@ -176,6 +182,7 @@ function gestures(doc) {
   doc.addEventListener("touchcancel", () => { clearTimeout(lp); s = null; }, { passive: true, capture: true });
   doc.addEventListener("click", e => { lastTouch = Date.now(); if (Date.now() - eat < 600) { e.stopPropagation(); e.preventDefault(); } }, true);
   doc.addEventListener("contextmenu", e => e.preventDefault(), true);
+  doc.addEventListener("selectionchange", () => { const g = doc.getSelection && doc.getSelection(); if (g && g.type === "Range") g.removeAllRanges(); });
 }
 /* Where the music button goes: the empty spot nearest an edge of the screen, on the board that's up. "Empty" means clear
    of every piece of text, picture, icon and small drawn shape (bars, dots, swatches) on the board, with a margin; panel
