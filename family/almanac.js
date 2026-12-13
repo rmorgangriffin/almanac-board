@@ -433,8 +433,23 @@
   // column "-"): the publish job seals those photos as advent-DD.enc (-2, -3 ... for more than one).
   // The reveal: "full" on the day's first showing (in this browser), "short" after; "still" with reduced motion.
   // ?advreveal=full|short|still previews one.
+  // On the wall's touch screen (since Dec 12, 2026) today's door waits, closed, for someone to tap it; if nobody has by 4pm
+  // it opens on its own as before. Without a touch screen (the DAKboard fallback, previews) nothing changes. ?touch=1 previews.
+  const ADV_TOUCH = navigator.maxTouchPoints > 0 || Q.has("touch"), ADV_AUTO_HOUR = 16;
+  const advKey = day => new Date().getFullYear() + "-" + day;
+  function advClosed(day) {
+    if (Q.get("advreveal") || !ADV_TOUCH || new Date().getHours() >= ADV_AUTO_HOUR) return false;
+    try { return localStorage.getItem("advopen") !== advKey(day); } catch (e) { return false; }
+  }
+  function advOpen() {
+    const day = advDay() || +(Q.get("door") || 0); if (!day) return;
+    try { localStorage.setItem("advopen", advKey(day)); } catch (e) {}
+    showCardNow();
+  }
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".adv.closed")) advOpen(); });
   function advMode(day) {
     const q = Q.get("advreveal"); if (q) return q;
+    if (advClosed(day)) return "closed";
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return "still";
     const k = new Date().getFullYear() + "-" + day; let seen = "";
     try { seen = localStorage.getItem("advseen") || ""; localStorage.setItem("advseen", k); } catch (e) {}
@@ -455,13 +470,14 @@
       return `<div class="ad c${d > day + 1 ? " later" : ""}"><b>${d}</b></div>`; }).join("");
     const photo = advNone(row[2]), mode = advMode(day);
     if (photo) { const n = advNone(row[5]) ? 0 : String(row[5]).split(/\s+\/\s+/).length; if (n) setTimeout(() => adventPhoto(day, n), 30); }
+    const tap = mode === "closed" ? `<div class="advtap">${esc(TT("advent.tap", "Tap the doors to open"))}</div>` : "";
     const nsp = mode === "full" ? 8 : 4, sp0 = mode === "full" ? 2.3 : .75;
     const sparks = Array.from({ length: nsp }, (_, i) => `<i style="left:${Math.round(14 + Math.random() * 72)}%;top:${Math.round(12 + Math.random() * 76)}%;animation-delay:${(sp0 + i * .12).toFixed(2)}s"></i>`).join("");
     const seal = `<i class="seal">${day}</i>`, cred = photo ? "" : [row[3], row[4]].filter(x => !advNone(x)).join(" · ");
     return `<div class="adv ${mode}${photo ? " photo" : ""}"><div class="mkh"><span>${esc(TT("advent.title", "Advent calendar"))}</span><span>${esc(TT("advent.door", "Door"))} ${day}</span></div>
       <div class="advb"><figure class="advpic"><div class="advwin"><i class="halo"></i>
         <div class="advimg" id="advimg">${photo ? "" : `<img class="pic" src="${img(row[2])}" alt="">`}</div>
-        <i class="spill"></i><span class="dl l"><i class="f">${seal}</i><i class="b"></i></span><span class="dl r"><i class="f">${seal}</i><i class="b"></i></span><i class="seam"></i><span class="spark">${sparks}</span>
+        <i class="spill"></i><span class="dl l"><i class="f">${seal}</i><i class="b"></i></span><span class="dl r"><i class="f">${seal}</i><i class="b"></i></span><i class="seam"></i><span class="spark">${sparks}</span>${tap}
         <i class="advnum${day > 9 ? " two" : ""}"><b>${day}</b></i></div>
         <figcaption>${esc(row[1] || "")}</figcaption></figure><div class="advdoors">${doors}</div></div>
       <div class="stcred">${esc(cred)}</div></div>`;
