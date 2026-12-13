@@ -64,14 +64,30 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
   document.head.appendChild(css);
 
   /* ---------- the overlay ---------- */
-  let ov = null, ovTimer = 0, last = 0;
+  let ov = null, ovTimer = 0, last = 0, swallow = 0;
+  // The click that follows a tap already handled from the touch goes nowhere (it would land on whatever is under the closed overlay).
+  document.addEventListener("click", e => { if (Date.now() - swallow < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
   const IDLE = 60000;
   ["touchstart", "click"].forEach(t => document.addEventListener(t, () => { last = Date.now(); }, true));
   function open(html, full) {
     close();
     ov = document.createElement("div"); ov.className = "tov" + (full ? " full" : "");
     ov.innerHTML = full ? html : `<div class="tovbox">${html}</div><div class="tovcue">Tap outside to close · it closes by itself after a minute</div>`;
-    ov.addEventListener("click", e => { if (e.target === ov) close(); });
+    // A tap anywhere outside the box closes it, on every side (the cue line under the box counts as outside).
+    // Taps are read from the touch itself as well as the click, so a finger that jittered a little on the frame still counts.
+    ov._tap = (x, y, target) => {
+      if (!target.closest || !target.closest(".tovbox")) { close(); return true; }
+      const g = target.closest(".tev, #tback"); if (g && g._go) { g._go(); return true; }   // an event row, or back to the day
+      return false;
+    };
+    let ts = null;
+    ov.addEventListener("touchstart", e => { const t = e.touches[0]; ts = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, t: Date.now() } : null; }, { passive: true });
+    ov.addEventListener("touchend", e => {
+      const t = e.changedTouches[0], s0 = ts; ts = null; if (!s0 || !t) return;
+      if (Math.hypot(t.clientX - s0.x, t.clientY - s0.y) > 40 || Date.now() - s0.t > 700) return;
+      const me = ov; if (me._tap(t.clientX, t.clientY, document.elementFromPoint(t.clientX, t.clientY) || e.target)) swallow = Date.now();
+    }, { passive: true });
+    ov.addEventListener("click", e => { if (Date.now() - swallow < 400 || wasSwipe()) return; ov && ov._tap(e.clientX, e.clientY, e.target); });
     document.body.appendChild(ov); document.documentElement.dataset.ovl = "1";
     last = Date.now(); clearInterval(ovTimer); ovTimer = setInterval(() => { if (Date.now() - last > IDLE) close(); }, 2000);
     requestAnimationFrame(() => requestAnimationFrame(() => ov && ov.classList.add("on")));
@@ -113,7 +129,7 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
     const fam = items.filter(e => e.cal !== "work" && e.cal !== "out"), work = items.filter(e => e.cal === "work"), out = items.filter(e => e.cal === "out");
     const o = open(`<div class="tovh">${esc(longDate(iso))}</div><div class="tovs">${esc(r)}</div>` +
       (items.length ? sec("", fam) + sec(T("labels.work", "Bloom Works"), work) + sec(T("labels.events", "Around Northampton"), out) : `<div class="tevx">${esc(T("cal.free", "Nothing scheduled"))}</div>`));
-    o.querySelectorAll(".tev").forEach(el => el.addEventListener("click", () => eventView(iso, items[+el.dataset.i])));
+    o.querySelectorAll(".tev").forEach(el => { el._go = () => eventView(iso, items[+el.dataset.i]); el.addEventListener("click", el._go); });
   }
   function eventView(iso, e) {
     if (!e) return;
@@ -121,7 +137,7 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
     const o = open(`<div class="tovh">${esc(e.title)}</div><div class="tdet"><div><b>${esc(longDate(iso))}</b>${rel(iso) ? " · " + esc(rel(iso)) : ""}</div>
       <div>${e.start ? t12(e.start) + (e.end ? " to " + t12(e.end) : "") : esc(T("cal.allDay", "all day"))}</div>${e.place ? `<div>${esc(e.place)}</div>` : ""}
       <div class="who" style="--c:${c[1]}">${esc(c[0])}</div></div><div class="tbtn" id="tback">‹ The whole day</div>`);
-    o.querySelector("#tback").addEventListener("click", () => dayView(iso));
+    const tb = o.querySelector("#tback"); tb._go = () => dayView(iso); tb.addEventListener("click", tb._go);
   }
   document.addEventListener("click", e => {
     if (ov || wasSwipe() || !e.target.closest) return;
@@ -157,11 +173,16 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
       if (!s) return; const t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y; s = null;
       if (Math.abs(dx) > 80 && Math.abs(dx) > 1.3 * Math.abs(dy)) go(n + (dx < 0 ? 1 : -1));
     }, { passive: true });
-    o.addEventListener("click", e => {
-      if (wasSwipe()) return;
-      const x = e.clientX / innerWidth;
-      if (x < .22) go(n - 1); else if (x > .78) go(n + 1); else close();
-    });
+    // Tap: the arrows step; above or below the picture closes; on the picture, the left or right edge steps and the middle closes.
+    o._tap = (cx, cy, target) => {
+      if (target.closest && target.closest(".pvl")) { go(n - 1); return true; }
+      if (target.closest && target.closest(".pvr")) { go(n + 1); return true; }
+      let top = 0, bot = innerHeight;
+      if (cur && cur.naturalWidth) { const r = Math.min(innerWidth / cur.naturalWidth, innerHeight / cur.naturalHeight), h = cur.naturalHeight * r; top = (innerHeight - h) / 2; bot = top + h; }
+      const x = cx / innerWidth;
+      if (cy < top || cy > bot) close(); else if (x < .22) go(n - 1); else if (x > .78) go(n + 1); else close();
+      return true;
+    };
     go(n);
   }
   function pastView() {
@@ -208,4 +229,12 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
   }
   async function goMusic() { if (await musicHere()) top.location.href = "http://localhost:8777/music"; }
   window.touchMusic = goMusic;
+  // The now-playing card answers the touch itself, so a slightly moved tap (IR-frame jitter) still opens the music.
+  let ms = null;
+  document.addEventListener("touchstart", e => { const t = e.touches[0], c = !ov && e.target.closest && e.target.closest('#almbody[data-card="music"]'); ms = c && t && e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now() } : null; }, { passive: true, capture: true });
+  document.addEventListener("touchend", e => {
+    const t = e.changedTouches[0], s0 = ms; ms = null; if (!s0 || !t) return;
+    if (Math.hypot(t.clientX - s0.x, t.clientY - s0.y) > 40 || Date.now() - s0.t > 900) return;
+    swallow = Date.now(); goMusic();
+  }, { passive: true, capture: true });
 })();
