@@ -78,6 +78,22 @@ setInterval(() => show(pick()), 60000);
 setInterval(loadSchedule, 10 * 60000);
 // pick up page changes once a night
 setInterval(() => { const { hm } = nowParts(); if (hm === "03:30") location.reload(); }, 60000);
+// Code updates without waiting for 3:30: every code push bumps version.txt (the half-hourly data commits never touch it).
+// When it changes, the board on screen is reloaded into the hidden frame and cross-faded in, as at any board change, so the
+// wall never blanks. It waits 11 minutes first, so the browser's 10-minute cache of the boards' scripts and styles has run out.
+// A failed or odd fetch does nothing. This page's own code still updates at the 3:30 reload. (Dec 12, 2026)
+let ver = null, verWait = 0;
+async function checkVersion() {
+  try {
+    const r = await fetch("version.txt?v=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+    const v = (await r.text()).trim(); if (!v || v.length > 64) return;
+    if (ver === null) { ver = v; return; }
+    if (v === ver || verWait) return;
+    ver = v; verWait = setTimeout(() => { verWait = 0; const b = current; current = null; show(b || pick()); }, 11 * 60000);
+  } catch (e) {}
+}
+checkVersion();
+setInterval(checkVersion, 5 * 60000);
 </script>
 </body>
 </html>
