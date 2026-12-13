@@ -637,6 +637,7 @@
     let p = null; try { p = await npFetch(); } catch (e) { p = NP.p; }   // a failed poll keeps the last copy until it's stale
     const now = Date.now(), fresh = !!p && now - (p.at || 0) <= NP_STALE, play = fresh ? npPlaying(p) : [];
     if (play.length) NP.quietAt = 0; else if (!NP.quietAt) NP.quietAt = now;
+    document.documentElement.dataset.np = play.length ? "playing" : "";   // the wall's music button reads this
     if (fresh) NP.p = p;
     if (!NP.on) {
       if (play.length && now - (play[0].since || now) >= NP_TAKE) { NP.on = true; if (!Q.get("alm")) showCard(); }
