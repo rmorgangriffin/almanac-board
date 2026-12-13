@@ -596,7 +596,14 @@
     NP.txt = txt; return p;
   }
   const npPlaying = p => (p && p.sessions || []).filter(s => s.state === "playing" && (s.title || s.artist)).sort((a, b) => (b.since || 0) - (a.since || 0));
-  const npRooms = r => (r || []).join(" + ");
+  // The rooms label, from the whole Sonos group (Dec 13, 2026): all four downstairs rooms are "Downstairs", those plus the
+  // bedroom and bathroom are "Whole house", otherwise the first room and how many more ("Kitchen + 2").
+  const NP_DOWN = ["Living room", "Kitchen", "Study", "Living room one"], NP_ALL = NP_DOWN.concat(["Bedroom", "Bathroom"]);
+  const npSame = (r, set) => r.length === set.length && set.every(x => r.indexOf(x) >= 0);
+  const npRooms = r => { r = r || []; if (!r.length) return "";
+    if (npSame(r, NP_ALL)) return TT("np.wholeHouse", "Whole house");
+    if (npSame(r, NP_DOWN)) return TT("np.downstairs", "Downstairs");
+    return r.length === 1 ? r[0] : r[0] + " + " + (r.length - 1); };
   function npCard() {
     const p = NP.p || (Q.get("np") && npDemo(Q.get("np"))); if (!p) throw new Error("nothing playing");
     const play = npPlaying(p), s = play[0] || (p.sessions || []).filter(x => x.title || x.artist).sort((a, b) => (b.since || 0) - (a.since || 0))[0];
@@ -644,9 +651,9 @@
     } else if (!fresh || (!play.length && now - NP.quietAt >= NP_QUIET)) {
       NP.on = false; NP.p = null; if (lastName === "music" && !Q.get("alm")) showCard();   // back to the rotation (Santa's own timer hands back too)
     } else npRepaint();
-    setTimeout(npTick, NP.on || play.length ? 15e3 : 60e3);
+    clearTimeout(NP.t); NP.t = setTimeout(npTick, NP.on || play.length ? 15e3 : 60e3);
   }
-  if (NP_URL || Q.get("np") || Q.get("npurl")) setTimeout(npTick, 1500);
+  if (NP_URL || Q.get("np") || Q.get("npurl")) { NP.t = setTimeout(npTick, 1500); window.npNow = () => { clearTimeout(NP.t); npTick(); }; }   // npNow: the wall page showed the board again
 
   /* ---------- a quirky countdown, a different one each day ---------- */
   function nextMD(md) { const t = isoToday(), y = +t.slice(0, 4); let iso = `${y}-${md}`; if (iso < t) iso = `${y + 1}-${md}`; return iso; }

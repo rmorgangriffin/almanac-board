@@ -23,8 +23,8 @@
     font: 600 64px/1.1 Figtree, system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .6); opacity: 0; pointer-events: none; }
   #flash.on { animation: flash 1.6s ease-out both; }
   @keyframes flash { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
-  /* left/top and the size are set by placeMusic(): an empty spot on whichever board is up */
-  #musicbtn { position: fixed; left: 16px; top: 1772px; z-index: 19; width: 132px; height: 132px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  /* always the same corner (Dec 13, 2026: a button that moved was hard to find); the board under it gets a notch (notchBoard) */
+  #musicbtn { position: fixed; left: 28px; bottom: 20px; z-index: 19; width: 132px; height: 132px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
     background: rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35), 0 6px 24px rgba(0, 0, 0, .45); opacity: .85; -webkit-tap-highlight-color: transparent;
     font: 600 20px/1 Figtree, system-ui, sans-serif; letter-spacing: .04em; color: #fff; }
   #musicbtn[hidden] { display: none; }
@@ -35,7 +35,6 @@
   #musicbtn.playing svg { display: none; }
   #musicbtn.playing .eq { display: flex; }
   #musicbtn.playing span { color: #ffc35c; }
-  #musicbtn.small { width: 116px; height: 116px; font-size: 18px; }
   #musicbtn.down { opacity: 1; background: rgba(255, 255, 255, .2); }
 </style>
 </head>
@@ -184,53 +183,39 @@ function gestures(doc) {
   doc.addEventListener("contextmenu", e => e.preventDefault(), true);
   doc.addEventListener("selectionchange", () => { const g = doc.getSelection && doc.getSelection(); if (g && g.type === "Range") g.removeAllRanges(); });
 }
-/* Where the music button goes: the empty spot nearest an edge of the screen, on the board that's up. "Empty" means clear
-   of every piece of text, picture, icon and small drawn shape (bars, dots, swatches) on the board, with a margin; panel
-   backgrounds and big background art don't count. It stays put while its spot stays empty. 132 px if it fits, else 116;
-   if neither fits anywhere, the bottom-left corner. */
-let lastSwap = 0, mbSpot = null;
-function boardRects(doc) {
-  const W = innerWidth, H = innerHeight, out = [], win = doc.defaultView;
-  const add = r => { if (r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < W && r.top < H) out.push([r.left, r.top, r.right, r.bottom]); };
-  const tw = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT), rg = doc.createRange();
-  for (let n = tw.nextNode(); n; n = tw.nextNode()) if (n.nodeValue.trim()) { rg.selectNodeContents(n); for (const r of rg.getClientRects()) add(r); }
-  for (const el of doc.body.querySelectorAll("*")) {
-    if (el.closest(".tov") || el.tagName === "SCRIPT" || el.tagName === "STYLE") continue;
-    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
-    const media = /^(IMG|SVG|CANVAS|VIDEO|svg|canvas)$/.test(el.tagName);
-    if (media) { add(r); continue; }
-    if (el.closest("svg")) continue;
-    if (!el.children.length && r.width < W * .5 && r.height < H * .3) { add(r); continue; }   // bars, dots, swatches, rules
-    if (r.width * r.height < W * H * .2) { const bg = win.getComputedStyle(el).backgroundImage; if (bg && bg.indexOf("url(") >= 0) add(r); }   // photos and art set as backgrounds
+/* The music button sits in the bottom-left corner of every board. Whatever is under it there gets a notch cut out
+   (clip-path) with a 12 px margin, and captions in that corner move right, so the button covers nothing. NOTCH lists, per
+   board, the elements to notch; the almanac board's corner is already empty. Only while the button shows. */
+let lastSwap = 0;
+const NOTCH = { family: ["#photo", "#po"], whovian: ["#photo", "#po"], reactor: ["#aux", "#aux!parent"] };
+function notchBoard(doc, board, on) {
+  const sels = NOTCH[(board || "").split("?")[0]] || (doc.getElementById("photo") && doc.getElementById("po") ? NOTCH.family : []);   // the seasonal boards are the family page
+  const mb = document.getElementById("musicbtn").getBoundingClientRect(), G = 12, bx = mb.right + G, by = mb.top - G;
+  for (const sel of sels) {
+    let el = doc.querySelector(sel.replace("!parent", "")); if (el && sel.endsWith("!parent")) el = el.parentElement; if (!el) continue;
+    if (!on) { el.style.clipPath = ""; el.querySelectorAll(".cap").forEach(c => c.style.left = ""); continue; }
+    el.style.clipPath = "";
+    const r = el.getBoundingClientRect(), w = Math.round(bx - r.left), h = Math.round(r.bottom - by);
+    if (w <= 0 || h <= 0 || w >= r.width || h >= r.height) continue;
+    el.style.clipPath = `polygon(0 0, 100% 0, 100% 100%, ${w}px 100%, ${w}px calc(100% - ${h}px), 0 calc(100% - ${h}px))`;
+    el.querySelectorAll(".cap").forEach(c => { const cr = c.getBoundingClientRect(); if (cr.left < bx && cr.bottom > by) c.style.left = (w + 14) + "px"; });
   }
-  return out;
 }
-function placeMusic(doc) {
-  const t0 = performance.now(); try { placeMusic2(doc); } finally { placeMusic.ms = Math.round(performance.now() - t0); }
-}
-function placeMusic2(doc) {
-  const mb = document.getElementById("musicbtn"), W = innerWidth, H = innerHeight;
-  let rects; try { rects = boardRects(doc); } catch (e) { return; }
-  // Rects bucketed on a 64 px grid, so each test looks only at what's nearby (the reactor board has thousands).
-  const G = 64, cols = Math.ceil(W / G), grid = new Map();
-  rects.forEach((r, i) => { for (let gy = Math.max(0, Math.floor(r[1] / G)); gy <= Math.min(Math.floor(H / G), Math.floor(r[3] / G)); gy++)
-    for (let gx = Math.max(0, Math.floor(r[0] / G)); gx <= Math.min(cols - 1, Math.floor(r[2] / G)); gx++) { const k = gy * cols + gx; (grid.get(k) || grid.set(k, []).get(k)).push(i); } });
-  const free = (x, y, S, pad) => { const a = x - pad, b = y - pad, c = x + S + pad, d = y + S + pad;
-    for (let gy = Math.max(0, Math.floor(b / G)); gy <= Math.floor(d / G); gy++) for (let gx = Math.max(0, Math.floor(a / G)); gx <= Math.min(cols - 1, Math.floor(c / G)); gx++) {
-      const l = grid.get(gy * cols + gx); if (l) for (const i of l) { const r = rects[i]; if (r[0] < c && r[2] > a && r[1] < d && r[3] > b) return false; } }
-    return true; };
-  const set = (x, y, S) => { mbSpot = { x, y, S }; mb.style.left = x + "px"; mb.style.top = y + "px"; mb.classList.toggle("small", S < 132); };
-  if (mbSpot && free(mbSpot.x, mbSpot.y, mbSpot.S, 6)) return;
-  for (const S of [132, 116]) {
-    const c = [];
-    for (let y = 8; y <= H - S - 8; y += 8) for (let x = 8; x <= W - S - 8; x += 8) {
-      const e = Math.min(x, W - S - x, y, H - S - y); if (e <= 420) c.push([e, y > H / 2 ? 0 : 1, x, y]);
-    }
-    c.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-    for (const [, , x, y] of c) if (free(x, y, S, 6)) { set(x, y, S); return; }
-  }
-  set(16, H - 148, 132);
-}
+/* The wall page (http://localhost:8777/wall, Dec 2026) holds this page and the Panharmonicon in two full-screen frames and
+   shows one at a time, so going to the music and back doesn't reload the board. Inside it, the Music button asks the wall
+   page to switch ({wall: "music"}); on its own (the kiosk opening this page directly) it navigates to /music as before.
+   When the wall shows the board again it sends {wall: "view", v: "board"}: check the music switcher and code version, and
+   have the boards fetch now playing straight away. */
+window.wallMusic = function () {
+  if (window.top !== window) { try { parent.postMessage({ wall: "music" }, "*"); return; } catch (e) {} }
+  location.href = "http://localhost:8777/music";
+};
+window.addEventListener("message", function (e) {
+  if (e.source !== window.parent || window.parent === window || !e.data || e.data.wall !== "view" || e.data.v !== "board") return;
+  try { checkVersion(); } catch (x) {}
+  if (window.musicCheck) window.musicCheck();
+  for (const id of ["a", "b"]) try { const w = document.getElementById(id).contentWindow; if (w && w.npNow) w.npNow(); } catch (x) {}
+});
 async function musicHere() {
   try { const c = new AbortController(), t = setTimeout(() => c.abort(), 1500); const r = await fetch("http://localhost:8777/ping", { signal: c.signal, cache: "no-store" }); clearTimeout(t); return r.ok; } catch (e) { return false; }
 }
@@ -239,26 +224,32 @@ if (TOUCH) {
   for (const id of ["a", "b"]) { const el = document.getElementById(id); el.addEventListener("load", () => { try { gestures(el.contentDocument); } catch (e) {} }); }
   setInterval(() => { if (manual && Date.now() - lastTouch > IDLE) backToSchedule(); }, 2000);
   const mb = document.getElementById("musicbtn");
-  let musicOK = false;
-  const musicCheck = async () => { musicOK = await musicHere(); };
-  musicCheck(); setInterval(musicCheck, 5 * 60000);
+  let musicOK = false, mbOvl = false;
+  window.wallOverlay = on => { mbOvl = on; mb.hidden = !musicOK || on; };
+  let musicAt = 0;
+  const musicCheck = window.musicCheck = async () => { musicOK = await musicHere(); musicAt = Date.now(); };
+  musicCheck(); setInterval(() => { if (!musicOK || Date.now() - musicAt > 5 * 60000) musicCheck(); }, 30000);   // every 30 s until it answers (a first ping can time out while the board loads), then every 5 min
   // Always shown when the switcher answers (playing or not), except while a board's overlay is open. While something plays
   // (the family and Christmas boards know, from the now-playing feed; the last answer holds for 10 minutes on other boards)
   // it shows static bars and "Playing". No animation: the Pi's old-Chromium rules.
-  let npSeen = { on: false, at: 0 }, placedFor = "", placedAt = 0;
+  let npSeen = { on: false, at: 0 }, notched = null, notchAt = 0;
   setInterval(() => {
     let d = null; try { d = document.getElementById(front).contentDocument; } catch (e) {}
-    const ovl = !!(d && d.documentElement && d.documentElement.dataset.ovl);
+    const dOvl = !!(d && d.documentElement && d.documentElement.dataset.ovl);
+    if (mbOvl && !dOvl && d) mbOvl = false;   // never stuck hidden (a board swapped out with its overlay open)
+    const ovl = mbOvl || dOvl;
     if (d && d.documentElement && "np" in d.documentElement.dataset) npSeen = { on: d.documentElement.dataset.np === "playing", at: Date.now() };
     const playing = npSeen.on && Date.now() - npSeen.at < 10 * 60000;
     mb.classList.toggle("playing", playing); mb.lastChild.textContent = playing ? "Playing" : "Music";
     mb.hidden = !musicOK || ovl;
-    // find it a spot a few seconds after a board comes up, and look again every minute (cards rotate)
-    const key = front + "|" + current;
-    if (!mb.hidden && d && d.body && ((key !== placedFor && Date.now() - lastSwap > 4000) || Date.now() - placedAt > 60000)) { placedFor = key; placedAt = Date.now(); placeMusic(d); }
+    // notch the board under the button (again every 30 s, in case a layout change moved things), or undo it if the switcher stopped answering
+    if (d && d.body) {
+      if (musicOK && (notched !== d || Date.now() - notchAt > 30000)) { notched = d; notchAt = Date.now(); try { notchBoard(d, current, true); } catch (e) {} }
+      else if (!musicOK && notched === d) { notched = null; try { notchBoard(d, current, false); } catch (e) {} }
+    }
   }, 2000);
   // Goes on the touch itself (any tap that stays within 40 px), and on a click for a mouse; only shown when the switcher answered.
-  const goMusic = () => { location.href = "http://localhost:8777/music"; };
+  const goMusic = () => window.wallMusic();
   let mt = null;
   mb.addEventListener("touchstart", e => { const t = e.touches[0]; mt = t && { x: t.clientX, y: t.clientY }; mb.classList.add("down"); }, { passive: true });
   mb.addEventListener("touchcancel", () => { mt = null; mb.classList.remove("down"); }, { passive: true });

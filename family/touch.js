@@ -89,6 +89,7 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
     }, { passive: true });
     ov.addEventListener("click", e => { if (Date.now() - swallow < 400 || wasSwipe()) return; ov && ov._tap(e.clientX, e.clientY, e.target); });
     document.body.appendChild(ov); document.documentElement.dataset.ovl = "1";
+    try { if (parent !== window && parent.wallOverlay) parent.wallOverlay(true); } catch (e) {}   // the music button hides at once
     last = Date.now(); clearInterval(ovTimer); ovTimer = setInterval(() => { if (Date.now() - last > IDLE) close(); }, 2000);
     requestAnimationFrame(() => requestAnimationFrame(() => ov && ov.classList.add("on")));
     return ov;
@@ -97,6 +98,7 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
     if (!ov) return;
     if (ov._close) ov._close();
     ov.remove(); ov = null; delete document.documentElement.dataset.ovl; clearInterval(ovTimer);
+    try { if (parent !== window && parent.wallOverlay) setTimeout(() => parent.wallOverlay(false), 450); } catch (e) {}   // back after the tap's click has passed
   }
   window.touchClose = close;   // the scheduler page calls this when it returns to the schedule
   // A finger that moved isn't a tap. (The scheduler page also eats those clicks; this covers the board opened on its own.)
@@ -227,7 +229,11 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
   async function musicHere() {
     try { const c = new AbortController(), t = setTimeout(() => c.abort(), 1500); const r = await fetch("http://localhost:8777/ping", { signal: c.signal, cache: "no-store" }); clearTimeout(t); return r.ok; } catch (e) { return false; }
   }
-  async function goMusic() { if (await musicHere()) top.location.href = "http://localhost:8777/music"; }
+  // Through the scheduler page when there is one: inside the wall page it just asks the wall to show the music (instant).
+  async function goMusic() {
+    try { if (parent !== window && parent.wallMusic) { parent.wallMusic(); return; } } catch (e) {}
+    if (await musicHere()) top.location.href = "http://localhost:8777/music";
+  }
   window.touchMusic = goMusic;
   // The now-playing card answers the touch itself, so a slightly moved tap (IR-frame jitter) still opens the music.
   let ms = null;
