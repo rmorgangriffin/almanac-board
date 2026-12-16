@@ -220,6 +220,9 @@ window.addEventListener("message", function (e) {
   if (window.musicCheck) window.musicCheck();
   for (const id of ["a", "b"]) try { const w = document.getElementById(id).contentWindow; if (w && w.npNow) w.npNow(); } catch (x) {}
 });
+// Each time this page loads inside the wall page, say so: the wall answers {wall: "view", v: <its screen>, nav: true}, so
+// the board knows about the wall's bottom bar after a reload of its own too (Dec 16, 2026).
+if (window.parent !== window) try { parent.postMessage({ wall: "ready" }, "*"); } catch (e) {}
 async function musicHere() {
   try { const c = new AbortController(), t = setTimeout(() => c.abort(), 1500); const r = await fetch("http://localhost:8777/ping", { signal: c.signal, cache: "no-store" }); clearTimeout(t); return r.ok; } catch (e) { return false; }
 }
