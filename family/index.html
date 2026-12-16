@@ -72,6 +72,10 @@ svg.wx { width: 1em; height: 1em; display: inline-block; vertical-align: -.12em;
 /* Main */
 .main { display: grid; grid-template-columns: 19rem minmax(0, 1fr); gap: 1rem; min-height: 0; }
 .work { display: flex; flex-direction: column; gap: .55rem; overflow: hidden; }
+/* Scrolls by finger (touch.js): today first, later days below; the fade says there is more. */
+.wdays { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .55rem; }
+.wdays > div { flex: none; }
+.wdays.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 3rem), transparent); mask-image: linear-gradient(#000 calc(100% - 3rem), transparent); }
 .work h3 { font-family: var(--display); font-weight: 400; font-size: 1.12rem; margin: 0 0 .2rem; display: flex; justify-content: space-between; align-items: baseline; }
 .work h3 span { font-family: var(--mono); font-size: .68rem; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
 .work ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
@@ -875,8 +879,9 @@ function renderWork() {
   const el = $("work");
   if (!DATA) return;
   const today = isoToday(), hm = nowHM();
-  const days = (DATA.work || []).filter(d => d.date >= today).slice(0, 4);
-  el.innerHTML = `<div class="label">${esc(T("labels.work", "Bloom Works"))}</div>` + days.map(d => {
+  const days = (DATA.work || []).filter(d => d.date >= today);
+  const was = el.querySelector(".wdays"), top = was ? was.scrollTop : 0;
+  el.innerHTML = `<div class="label">${esc(T("labels.work", "Bloom Works"))}</div><div class="wdays">` + days.map(d => {
     const rel = d.date === today ? esc(T("labels.today", "Today")) : d.date === isoAdd(today, 1) ? esc(T("labels.tomorrow", "Tomorrow")) : "";
     const name = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][dowOf(d.date)];
     const evs = d.events || [];
@@ -886,8 +891,10 @@ function renderWork() {
       return `<li class="${cls}"><span class="tm num">${e.allDay ? esc(T("cal.allDay", "all day")) : t12(e.start)}</span><span class="ti">${esc(e.title)}</span></li>`;
     }).join("");
     return `<div data-date="${d.date}"><h3>${name} ${+d.date.slice(8)}<span>${rel}</span></h3>${evs.length ? `<ul>${items}</ul>` : `<div class="free">${esc(T("cal.free", "Nothing scheduled"))}</div>`}</div>`;
-  }).join("");
+  }).join("") + "</div>";
+  const wd = el.querySelector(".wdays"); wd.scrollTop = top; workMore();
 }
+function workMore() { const w = document.querySelector("#work .wdays"); if (w) w.classList.toggle("more", w.scrollTop + w.clientHeight < w.scrollHeight - 4); }
 function renderGrid() {
   const el = $("grid");
   const today = isoToday(), start = isoAdd(today, -dowOf(today));

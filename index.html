@@ -205,13 +205,17 @@ function notchBoard(doc, board, on) {
    shows one at a time, so going to the music and back doesn't reload the board. Inside it, the Music button asks the wall
    page to switch ({wall: "music"}); on its own (the kiosk opening this page directly) it navigates to /music as before.
    When the wall shows the board again it sends {wall: "view", v: "board"}: check the music switcher and code version, and
-   have the boards fetch now playing straight away. */
+   have the boards fetch now playing straight away. Since Dec 16, 2026 the wall has its own bar along the bottom: when a
+   view message carries nav: true, this page's round Music button stays hidden (and its notch comes off) from then on. */
+let wallNav = false;
 window.wallMusic = function () {
   if (window.top !== window) { try { parent.postMessage({ wall: "music" }, "*"); return; } catch (e) {} }
   location.href = "http://localhost:8777/music";
 };
 window.addEventListener("message", function (e) {
-  if (e.source !== window.parent || window.parent === window || !e.data || e.data.wall !== "view" || e.data.v !== "board") return;
+  if (e.source !== window.parent || window.parent === window || !e.data || e.data.wall !== "view") return;
+  if (e.data.nav === true) wallNav = true;
+  if (e.data.v !== "board") return;
   try { checkVersion(); } catch (x) {}
   if (window.musicCheck) window.musicCheck();
   for (const id of ["a", "b"]) try { const w = document.getElementById(id).contentWindow; if (w && w.npNow) w.npNow(); } catch (x) {}
@@ -225,7 +229,8 @@ if (TOUCH) {
   setInterval(() => { if (manual && Date.now() - lastTouch > IDLE) backToSchedule(); }, 2000);
   const mb = document.getElementById("musicbtn");
   let musicOK = false, mbOvl = false;
-  window.wallOverlay = on => { mbOvl = on; mb.hidden = !musicOK || on; };
+  const btnOK = () => musicOK && !wallNav;
+  window.wallOverlay = on => { mbOvl = on; mb.hidden = !btnOK() || on; };
   let musicAt = 0;
   const musicCheck = window.musicCheck = async () => { musicOK = await musicHere(); musicAt = Date.now(); };
   musicCheck(); setInterval(() => { if (!musicOK || Date.now() - musicAt > 5 * 60000) musicCheck(); }, 30000);   // every 30 s until it answers (a first ping can time out while the board loads), then every 5 min
@@ -241,11 +246,11 @@ if (TOUCH) {
     if (d && d.documentElement && "np" in d.documentElement.dataset) npSeen = { on: d.documentElement.dataset.np === "playing", at: Date.now() };
     const playing = npSeen.on && Date.now() - npSeen.at < 10 * 60000;
     mb.classList.toggle("playing", playing); mb.lastChild.textContent = playing ? "Playing" : "Music";
-    mb.hidden = !musicOK || ovl;
+    mb.hidden = !btnOK() || ovl;
     // notch the board under the button (again every 30 s, in case a layout change moved things), or undo it if the switcher stopped answering
     if (d && d.body) {
-      if (musicOK && (notched !== d || Date.now() - notchAt > 30000)) { notched = d; notchAt = Date.now(); try { notchBoard(d, current, true); } catch (e) {} }
-      else if (!musicOK && notched === d) { notched = null; try { notchBoard(d, current, false); } catch (e) {} }
+      if (btnOK() && (notched !== d || Date.now() - notchAt > 30000)) { notched = d; notchAt = Date.now(); try { notchBoard(d, current, true); } catch (e) {} }
+      else if (!btnOK() && notched === d) { notched = null; try { notchBoard(d, current, false); } catch (e) {} }
     }
   }, 2000);
   // Goes on the touch itself (any tap that stays within 40 px), and on a click for a mouse; only shown when the switcher answered.

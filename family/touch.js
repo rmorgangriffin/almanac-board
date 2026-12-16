@@ -152,6 +152,30 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
     if (np && np.dataset.card === "music") goMusic();
   });
 
+  /* ---------- the Bloom Works list scrolls by finger, and goes back to today a minute after the last touch ---------- */
+  (() => {
+    let s = null, home = 0, raf = 0;
+    const box = () => document.querySelector("#work .wdays");
+    const to = y => { const w = box(); if (w) { w.scrollTop = y; workMore(); } };
+    document.addEventListener("touchstart", e => {
+      cancelAnimationFrame(raf); s = null;
+      if (ov || e.touches.length !== 1 || !e.target.closest || !e.target.closest("#work") || !box()) return;
+      const y = e.touches[0].clientY; s = { y, top: box().scrollTop, ly: y, lt: Date.now(), v: 0 };
+    }, { passive: true });
+    document.addEventListener("touchmove", e => {
+      if (!s) return; const y = e.touches[0].clientY, n = Date.now();
+      if (n > s.lt) { s.v = .6 * s.v + .4 * (s.ly - y) / (n - s.lt); s.ly = y; s.lt = n; }
+      to(s.top + s.y - y);
+    }, { passive: true });
+    const end = () => {
+      if (!s) return; let v = Date.now() - s.lt > 80 ? 0 : s.v, last = performance.now(); s = null;
+      const glide = t => { const d = t - last; last = t; v *= Math.pow(.996, d); if (Math.abs(v) < .03 || !box()) return; to(box().scrollTop + v * d); raf = requestAnimationFrame(glide); };
+      raf = requestAnimationFrame(glide);
+      clearTimeout(home); home = setTimeout(() => { const w = box(); if (w) w.scrollTo({ top: 0, behavior: "smooth" }); setTimeout(workMore, 900); }, 60000);
+    };
+    document.addEventListener("touchend", end, { passive: true }); document.addEventListener("touchcancel", end, { passive: true });
+  })();
+
   /* ---------- photos ---------- */
   function photoView(list, i, capOf, title) {
     if (!list || !list.length) return;
