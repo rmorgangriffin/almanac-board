@@ -610,6 +610,9 @@ html[data-look="volt"] .work li.past, html[data-look="rouge"] .work li.past { op
 .skybanner { margin-top: .4rem; padding: .35rem .7rem; border-left: 3px solid var(--amber); background: rgba(255,176,0,.12); font-size: .9rem; line-height: 1.35; color: var(--fg); border-radius: .2rem; }
 .skybanner b { color: var(--amber); font-weight: 600; }
 .now .s2 { margin-top: .25rem; color: var(--muted); font-size: .82rem; }
+#washer { margin-top: .35rem; color: var(--muted); font-size: 1rem; display: flex; gap: .4rem; align-items: center; justify-content: flex-end; }
+#washer svg { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; flex: none; }
+#washer.hot { color: var(--amber); }
 
 /* ---------- Po in Dublin: Rocque's 1756 map behind the text, Georgian door colors, Irish, tides ---------- */
 .side::before { content: ""; position: absolute; inset: 0; background: url(../img/rocque-dublin.jpg) center / cover no-repeat; mix-blend-mode: screen; opacity: .2; pointer-events: none; transition: opacity 1s ease; }
@@ -840,7 +843,7 @@ const hm12 = s => { let [h, m] = s.slice(11, 16).split(":").map(Number); const p
 async function renderWeather() {
   try {
     const w = await weather(HOME, TZ), c = w.current, d = w.daily;
-    $("now").innerHTML = `<div class="t">${icon(c.weather_code)}<span class="num">${Math.round(c.temperature_2m)}°</span></div><div class="s">${CH("wx.feels", "Feels like {t}° · {sky}", { t: Math.round(c.apparent_temperature), sky: kind(c.weather_code)[1] })}</div><div class="s2">${CH("wx.extra", "{hum}% humidity · wind {wind} mph {dir}", { hum: Math.round(c.relative_humidity_2m), wind: Math.round(c.wind_speed_10m), dir: compass(c.wind_direction_10m) })}${d.sunrise ? " · " + CH("wx.sun", "sun {rise}–{set}", { rise: hm12(d.sunrise[0]), set: hm12(d.sunset[0]) }) : ""}</div>`;
+    $("now").innerHTML = `<div class="t">${icon(c.weather_code)}<span class="num">${Math.round(c.temperature_2m)}°</span></div><div class="s">${CH("wx.feels", "Feels like {t}° · {sky}", { t: Math.round(c.apparent_temperature), sky: kind(c.weather_code)[1] })}</div><div class="s2">${CH("wx.extra", "{hum}% humidity · wind {wind} mph {dir}", { hum: Math.round(c.relative_humidity_2m), wind: Math.round(c.wind_speed_10m), dir: compass(c.wind_direction_10m) })}${d.sunrise ? " · " + CH("wx.sun", "sun {rise}–{set}", { rise: hm12(d.sunrise[0]), set: hm12(d.sunset[0]) }) : ""}</div>`; if (window.washerPaint) try { washerPaint(); } catch (e) {}
     window.HOME_TEMP = c.temperature_2m;
     $("fc").innerHTML = d.time.map((t, i) => {
       const n = i === 0 ? "Today" : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][dowOf(t)];

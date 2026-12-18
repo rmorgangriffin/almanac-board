@@ -640,8 +640,41 @@
     if (same) { box.innerHTML = html; return; }
     box.classList.add("off"); setTimeout(() => { if (lastName === "music") { box.innerHTML = npCard(); } box.classList.remove("off"); }, 700);
   }
+  /* ---------- the washer line under the weather (Morgan, Dec 18, 2026) ----------
+     The same sealed feed carries washer: { status, ends: ms | null, doneAt: ms | null } | null (see bin/np-daemon.py).
+     Shown only while a load runs ("Washer · 24 min left"), is paused, or errors, and for an hour after it finishes
+     ("Laundry's done"); nothing when the washer is off or the feed is over 15 minutes old.
+     Previews: ?washer=running|long|pause|done|error|soon */
+  const WSH = { w: null, at: 0 }, WSH_STALE = 15 * 60e3, WSH_DONE = 60 * 60e3;
+  function washerDemo(kind, now) {
+    return { running: { status: "running", ends: now + 24 * 60e3 }, long: { status: "rinsing", ends: now + 83 * 60e3 }, pause: { status: "pause" },
+      done: { status: "done", doneAt: now - 5 * 60e3 }, error: { status: "error" }, soon: { status: "spinning", ends: now - 60e3 } }[kind] || null;
+  }
+  function washerText(now) {
+    const demo = Q.get("washer"), w = demo ? washerDemo(demo, now) : (now - WSH.at <= WSH_STALE ? WSH.w : null);
+    if (!w || !w.status) return null;
+    if (w.status === "done") return w.doneAt && now - w.doneAt < WSH_DONE ? { t: TT("washer.done", "Laundry's done"), hot: true } : null;
+    if (/error/.test(w.status)) return { t: TT("washer.error", "Washer needs a look"), hot: true };
+    if (w.status === "pause") return { t: TT("washer.paused", "Washer paused") };
+    if (!w.ends) return { t: TT("washer.running", "Washer running") };
+    const m = Math.round((w.ends - now) / 60e3);
+    if (m < 1) return { t: TT("washer.soon", "Washer · almost done") };
+    const left = m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+    return { t: TT("washer.left", "Washer · {left} left").replace("{left}", left) };
+  }
+  window.washerPaint = function () {
+    const box = document.getElementById("now"); if (!box) return;
+    let el = document.getElementById("washer"); const v = washerText(Date.now());
+    if (!v) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement("div"); el.id = "washer"; box.appendChild(el); }
+    const html = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="13" r="4.6"/><path d="M7.5 6h2"/></svg>${esc(v.t)}`;
+    el.className = v.hot ? "hot" : ""; if (el.innerHTML !== html) el.innerHTML = html;
+  };
+  setInterval(washerPaint, 30e3); setTimeout(washerPaint, 500);
+
   async function npTick() {
-    let p = null; try { p = await npFetch(); } catch (e) { p = NP.p; }   // a failed poll keeps the last copy until it's stale
+    let p = null; try { p = await npFetch(); if (p) { WSH.w = p.washer || null; WSH.at = p.at || 0; } } catch (e) { p = NP.p; }   // a failed poll keeps the last copy until it's stale
+    try { washerPaint(); } catch (e) {}
     const now = Date.now(), fresh = !!p && now - (p.at || 0) <= NP_STALE, play = fresh ? npPlaying(p) : [];
     if (play.length) NP.quietAt = 0; else if (!NP.quietAt) NP.quietAt = now;
     document.documentElement.dataset.np = play.length ? "playing" : "";   // the wall's music button reads this
