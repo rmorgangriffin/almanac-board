@@ -848,7 +848,7 @@ async function renderWeather() {
     $("fc").innerHTML = d.time.map((t, i) => {
       const n = i === 0 ? "Today" : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][dowOf(t)];
       const p = d.precipitation_probability_max[i];
-      return `<div class="d"><div class="n">${n}</div><div class="i">${icon(d.weather_code[i])}</div><div class="hl num">${Math.round(d.temperature_2m_max[i])}° <span>${Math.round(d.temperature_2m_min[i])}°</span></div><div class="p num">${p >= 20 ? p + "%" : ""}</div></div>`;
+      return `<div class="d" data-date="${t}"><div class="n">${n}</div><div class="i">${icon(d.weather_code[i])}</div><div class="hl num">${Math.round(d.temperature_2m_max[i])}° <span>${Math.round(d.temperature_2m_min[i])}°</span></div><div class="p num">${p >= 20 ? p + "%" : ""}</div></div>`;
     }).join("");
     if (window.wxHome) wxHome(c.weather_code);
     if (d.sunset) window.SUNSET = d.sunset[0].slice(11, 16);

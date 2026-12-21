@@ -60,6 +60,8 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
 .trad img { position: absolute; width: 256px; height: 256px; }
 .trad .me { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #ffd25e; box-shadow: 0 0 0 4px rgba(0, 0, 0, .6); z-index: 3; }
 .tradc { font-size: 18px; color: var(--muted); margin-top: 10px; }
+.twtx p { font-size: 30px; line-height: 1.45; margin: 0 0 16px; }
+.twtx b { display: block; font-family: var(--mono); font-size: 19px; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); font-weight: 500; margin-bottom: 2px; }
 `;
   document.head.appendChild(css);
 
@@ -77,7 +79,7 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
     // Taps are read from the touch itself as well as the click, so a finger that jittered a little on the frame still counts.
     ov._tap = (x, y, target) => {
       if (!target.closest || !target.closest(".tovbox")) { close(); return true; }
-      const g = target.closest(".tev, #tback"); if (g && g._go) { g._go(); return true; }   // an event row, or back to the day
+      const g = target.closest(".tev, #tback, .tgo"); if (g && g._go) { g._go(); return true; }   // an event row, or back to the day
       return false;
     };
     let ts = null;
@@ -147,6 +149,8 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
     if (d) { dayView(d.dataset.date); return; }
     if (e.target.closest("#past")) { pastView(); return; }
     if (e.target.closest("#photo")) { poView(); return; }
+    const fd = e.target.closest("#fc .d[data-date]");
+    if (fd) { wxDay(fd.dataset.date); return; }
     if (e.target.closest("#now, #fc")) { wxView(); return; }
     const np = e.target.closest("#almbody");
     if (np && np.dataset.card === "music") goMusic();
@@ -225,7 +229,7 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
   /* ---------- weather: the next 12 hours, and the rain radar (RainViewer over Esri's dark grey map), at the public spot (Leeds post office) ---------- */
   async function wxView() {
     const o = open(`<div class="tovh">The next 12 hours</div><div class="tovs">${esc(T("wx.place", "Leeds"))}</div><div class="twx" id="twx"><div class="h" style="grid-column:1/-1">Loading…</div></div>
-      <div class="tovsec">Rain radar</div><div class="trad" id="trad"></div><div class="tradc" id="tradc"></div>`);
+      <div class="tradc">Hourly forecast: Open-Meteo</div><div class="tovsec">Rain radar</div><div class="trad" id="trad"></div><div class="tradc" id="tradc"></div>`);
     try {
       const u = `https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=fahrenheit&timezone=${encodeURIComponent(TZ)}&forecast_hours=13`;
       const w = await (await fetch(u)).json(), h = w.hourly; if (!ov || ov !== o) return;
@@ -247,6 +251,39 @@ html.touch #grid .cell[data-date], html.touch #work [data-date], html.touch #pas
       box.innerHTML = html + `<i class="me" style="left:${W / 2}px;top:${H / 2}px"></i>`;
       o.querySelector("#tradc").textContent = `As of ${new Date(fr.time * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ }).toLowerCase()} · the dot is Leeds · radar RainViewer · map Esri, HERE, Garmin, © OpenStreetMap contributors`;
     } catch (e) { const x = o.querySelector("#tradc"); if (x) x.textContent = "The radar isn't available right now."; }
+  }
+
+  /* ---------- one day's weather (Morgan, Dec 21, 2026): tap a day in the forecast. The written forecast is the National
+     Weather Service's own text for the public spot (Leeds post office; its Boston/Norton office); the hourly strip is
+     Open-Meteo, like the rest of the board's numbers. Both are named on screen. (No separate high/low line: Open-Meteo's
+     and the Weather Service's differ by a degree or two, and the text already gives them.) */
+  const NWS = { at: 0, periods: null };
+  async function nwsPeriods() {
+    if (NWS.periods && Date.now() - NWS.at < 30 * 60e3) return NWS.periods;
+    const r = await fetch("https://api.weather.gov/gridpoints/BOX/16,91/forecast", { headers: { Accept: "application/geo+json" } });   // = /points/42.355,-72.703
+    if (!r.ok) throw new Error("nws " + r.status);
+    const j = await r.json(); NWS.periods = (j.properties && j.properties.periods) || []; NWS.at = Date.now(); return NWS.periods;
+  }
+  async function wxDay(iso) {
+    const r = rel(iso);
+    const o = open(`<div class="tovh">${esc(longDate(iso))}</div><div class="tovs">${esc([r, T("wx.place", "Leeds")].filter(Boolean).join(" · "))}</div>
+      <div class="tovsec">Forecast</div><div class="twtx" id="twtx"><p>Loading…</p></div>
+      <div class="tovsec">Through the day</div><div class="twx" id="twx"></div>
+      <div class="tradc" id="twsrc">Written forecast: National Weather Service (Boston/Norton office) · hourly temperatures: <span style="white-space:nowrap">Open-Meteo</span></div>
+      <div class="tbtn tgo" id="twrad">Next 12 hours and rain radar ›</div>`);
+    const rb = o.querySelector("#twrad"); rb._go = () => wxView(); rb.addEventListener("click", rb._go);
+    try {
+      const ps = (await nwsPeriods()).filter(p => String(p.startTime).slice(0, 10) === iso); if (!ov || ov !== o) return;
+      o.querySelector("#twtx").innerHTML = ps.length ? ps.map(p => `<p><b>${esc(p.name)}</b> ${esc(p.detailedForecast || p.shortForecast || "")}</p>`).join("")
+        : `<p>The Weather Service's written forecast doesn't reach this day yet.</p>`;
+    } catch (e) { const x = o.querySelector("#twtx"); if (x && ov === o) x.innerHTML = `<p>The written forecast isn't available right now.</p>`; }
+    try {
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=fahrenheit&timezone=${encodeURIComponent(TZ)}&start_date=${iso}&end_date=${iso}`;
+      const w = await (await fetch(u)).json(), h = w.hourly; if (!ov || ov !== o) return;
+      const hrs = [6, 9, 12, 15, 18, 21];
+      o.querySelector("#twx").innerHTML = hrs.map(k => { const pp = h.precipitation_probability[k];
+        return `<div><div class="h">${t12(String(k).padStart(2, "0") + ":00").replace(":00", "")}</div>${icon(h.weather_code[k])}<div class="t num">${Math.round(h.temperature_2m[k])}°</div><div class="p num">${pp >= 10 ? pp + "%" : ""}</div></div>`; }).join("");
+    } catch (e) { const x = o.querySelector("#twx"); if (x && ov === o) x.innerHTML = `<div class="h" style="grid-column:1/-1">The hourly forecast isn't available right now.</div>`; }
   }
 
   /* ---------- music: the wall Panharmonicon, through the Pi's own switcher (127.0.0.1:8777, nowhere else) ---------- */
