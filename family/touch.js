@@ -3,7 +3,7 @@
    - Photos (of yore, Po in Dublin, the precious-days album): tap for full screen; swipe, or tap the left or right edge, for the next one.
    - Weather: tap the current conditions or the forecast for the next 12 hours and the rain radar.
    - Now playing (or the music button the scheduler page shows): opens the wall Panharmonicon, only when the Pi's switcher answers.
-   - Advent (almanac.js): today's doors wait for a tap until 4pm.
+   - Advent (almanac.js): today's doors wait for a tap until 4pm; tap an earlier day's small door to see that day again.
    An overlay closes on a tap outside it, or by itself a minute after the last touch. While one is open, <html data-ovl> tells the
    scheduler page (../index.html) that swipes belong to the overlay, not to switching boards.
    Privacy: the overlays show only what the board already shows, bigger. Places, descriptions and attendees aren't in the board's

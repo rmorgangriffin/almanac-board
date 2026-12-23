@@ -446,7 +446,28 @@
     try { localStorage.setItem("advopen", advKey(day)); } catch (e) {}
     showCardNow();
   }
-  document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".adv.closed")) advOpen(); });
+  // Reopening a past door (Morgan, Dec 23, 2026): on the touch screen, tap one of the small open doors for an earlier day and
+  // the big window shows that day again (its picture or photo and its line, with the short reveal). Today's small door, or a
+  // minute after the tap, brings back today's; the card then stays up 30 s more before the rotation moves on. Later days stay
+  // shut, and so does today's if nobody has opened it yet. ?past=N previews door N reopened (with ?door= on other days).
+  let ADV_PICK = 0, advBack = 0;
+  function advPick(d) {
+    ADV_PICK = d; clearTimeout(advBack);
+    if (d) advBack = setTimeout(() => { ADV_PICK = 0; if (lastName === "advent") showCardNow(); }, 60e3);
+    if (!Q.get("alm")) { clearTimeout(cardTimer); cardTimer = setTimeout(showCard, 90e3); }
+    showCardNow();
+  }
+  document.addEventListener("click", e => {
+    if (!e.target.closest || !ADV_TOUCH) return;
+    const door = e.target.closest(".adv .ad[data-d]");
+    if (door) {
+      const d = +door.dataset.d;
+      if (door.classList.contains("o")) { if (d !== ADV_PICK) advPick(d); return; }
+      if (door.classList.contains("t")) { if (ADV_PICK) advPick(0); else if (e.target.closest(".adv.closed")) advOpen(); return; }
+      return;   // later days: nothing
+    }
+    if (e.target.closest(".adv.closed")) advOpen();
+  });
   function advMode(day) {
     const q = Q.get("advreveal"); if (q) return q;
     if (advClosed(day)) return "closed";
@@ -460,21 +481,24 @@
   // no illustration or credit, and the line set big (door 22, OH NO NIMPS!).
   const advNone = v => !v || String(v).trim() === "-";
   function adventCard() {
-    const rows = TT("advent.days", ADV) || [], day = advDay() || +(Q.get("door") || 0); if (!day || !rows.length) throw new Error("no advent");
+    const rows = TT("advent.days", ADV) || [], today = advDay() || +(Q.get("door") || 0); if (!today || !rows.length) throw new Error("no advent");
+    const past = ADV_PICK || +(Q.get("past") || 0), re = past > 0 && past < today && rows.some(r => +r[0] === past), day = re ? past : today;
+    const shut = re && advClosed(today);
     const row = rows.find(r => +r[0] === day) || rows[0], img = f => `../img/advent/${encodeURIComponent(f)}`;
     const leaf = d => `<span class="lf"><i class="f"><b>${d}</b></i><i class="b"></i></span>`;
     const win = r => advNone(r[2]) ? `<i class="win"></i>` : `<i class="win" style="background-image:url(${img(r[2])})"></i>`;
     const doors = Array.from({ length: 24 }, (_, i) => { const d = i + 1, r = rows.find(x => +x[0] === d);
-      if (d < day && r) return `<div class="ad o">${win(r)}${leaf(d)}<em>${d}</em></div>`;
-      if (d === day) return `<div class="ad t">${win(row)}${leaf(d)}</div>`;
-      return `<div class="ad c${d > day + 1 ? " later" : ""}"><b>${d}</b></div>`; }).join("");
-    const photo = advNone(row[2]), mode = advMode(day);
+      if (d < today && r) return `<div class="ad o${re && d === day ? " sel" : ""}" data-d="${d}">${win(r)}${leaf(d)}<em>${d}</em></div>`;
+      if (d === today) { const tr = rows.find(x => +x[0] === today) || row; return `<div class="ad t${shut ? " shut" : ""}" data-d="${d}">${win(tr)}${leaf(d)}</div>`; }
+      return `<div class="ad c${d > today + 1 ? " later" : ""}"><b>${d}</b></div>`; }).join("");
+    const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const photo = advNone(row[2]), mode = re ? (still ? "still" : "short") : advMode(day);
     if (photo) { const n = advNone(row[5]) ? 0 : String(row[5]).split(/\s+\/\s+/).length; if (n) setTimeout(() => adventPhoto(day, n), 30); }
     const tap = mode === "closed" ? `<div class="advtap">${esc(TT("advent.tap", "Tap the doors to open"))}</div>` : "";
     const nsp = mode === "full" ? 8 : 4, sp0 = mode === "full" ? 2.3 : .75;
     const sparks = Array.from({ length: nsp }, (_, i) => `<i style="left:${Math.round(14 + Math.random() * 72)}%;top:${Math.round(12 + Math.random() * 76)}%;animation-delay:${(sp0 + i * .12).toFixed(2)}s"></i>`).join("");
     const seal = `<i class="seal">${day}</i>`, cred = photo ? "" : [row[3], row[4]].filter(x => !advNone(x)).join(" · ");
-    return `<div class="adv ${mode}${photo ? " photo" : ""}"><div class="mkh"><span>${esc(TT("advent.title", "Advent calendar"))}</span><span>${esc(TT("advent.door", "Door"))} ${day}</span></div>
+    return `<div class="adv ${mode}${photo ? " photo" : ""}${re ? " re" : ""}"><div class="mkh"><span>${esc(TT("advent.title", "Advent calendar"))}</span><span>${esc(TT("advent.door", "Door"))} ${day}</span></div>
       <div class="advb"><figure class="advpic"><div class="advwin"><i class="halo"></i>
         <div class="advimg" id="advimg">${photo ? "" : `<img class="pic" src="${img(row[2])}" alt="">`}</div>
         <i class="spill"></i><span class="dl l"><i class="f">${seal}</i><i class="b"></i></span><span class="dl r"><i class="f">${seal}</i><i class="b"></i></span><i class="seam"></i><span class="spark">${sparks}</span>${tap}
